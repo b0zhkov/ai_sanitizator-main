@@ -1,24 +1,49 @@
 let _originalText = '';
 let _rewrittenText = '';
 
-const STRENGTH_MAP = ['light', 'medium', 'aggressive'];
-const STRENGTH_COLORS = {
-    light: { bg: 'rgba(34, 197, 94, 0.15)', fg: '#4ade80' },
-    medium: { bg: 'rgba(234, 179, 8, 0.15)', fg: '#facc15' },
-    aggressive: { bg: 'rgba(239, 68, 68, 0.15)', fg: '#f87171' }
-};
+/* ---------- small UI helpers ---------- */
 
-function updateStrengthLabel(val) {
-    const name = STRENGTH_MAP[val];
-    const label = document.getElementById('strengthLabel');
-    const colors = STRENGTH_COLORS[name];
-    label.textContent = name.charAt(0).toUpperCase() + name.slice(1);
-    label.style.background = colors.bg;
-    label.style.color = colors.fg;
+// Builds an element with text content, so nothing from the text being processed is ever parsed as HTML.
+function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+}
+
+function show(id, visible) {
+    document.getElementById(id).classList.toggle('hidden', !visible);
+}
+
+function showNotice(message) {
+    document.getElementById('noticeText').textContent = message;
+    show('notice', true);
+}
+
+function hideNotice() {
+    show('notice', false);
+}
+
+function setBusy(on) {
+    show('loading', on);
+    document.getElementById('desk').classList.toggle('is-busy', on);
+}
+
+const STAGES = ['clean', 'analyze', 'rewrite', 'humanize', 'verify'];
+
+// Marks everything before `current` as done; pass null when the whole run is finished.
+function setStage(current) {
+    const now = current === null ? STAGES.length : STAGES.indexOf(current);
+    document.querySelectorAll('#stages li').forEach((li, i) => {
+        li.classList.toggle('is-done', i < now);
+        li.classList.toggle('is-now', i === now);
+        if (i === now) li.setAttribute('aria-current', 'step');
+        else li.removeAttribute('aria-current');
+    });
 }
 
 function getStrength() {
-    return STRENGTH_MAP[document.getElementById('strengthSlider').value];
+    return document.querySelector('input[name="strength"]:checked').value;
 }
 
 const fileInput = document.getElementById('fileInput');
@@ -30,7 +55,8 @@ fileInput.addEventListener('change', async (e) => {
     const formData = new FormData();
     formData.append('file', file);
 
-    document.getElementById('loading').style.display = 'block';
+    hideNotice();
+    setBusy(true);
 
     try {
         const response = await fetch('/api/upload', {
@@ -50,23 +76,24 @@ fileInput.addEventListener('change', async (e) => {
         document.getElementById('rawText').dispatchEvent(new Event('input'));
 
     } catch (err) {
-        alert('Error uploading file: ' + err.message);
+        showNotice('The file could not be read. ' + err.message);
     } finally {
-        document.getElementById('loading').style.display = 'none';
+        setBusy(false);
     }
 });
 
 async function processText(action) {
     const text = document.getElementById('rawText').value;
     if (!text) {
-        alert('Please enter some text first.');
+        showNotice('Paste or upload a text first.');
+        document.getElementById('rawText').focus();
         return;
     }
 
     _originalText = text;
 
-    document.getElementById('loading').style.display = 'block';
-    document.getElementById('input-panel').classList.add('opacity-50', 'pointer-events-none');
+    hideNotice();
+    setBusy(true);
 
     const formData = new FormData();
     formData.append('action', action);
@@ -87,13 +114,7 @@ async function processText(action) {
         }
 
         if (action === 'rewrite') {
-            document.getElementById('results-panel').classList.remove('hidden');
-            document.getElementById('input-panel').classList.add('hidden');
-
-            document.getElementById('cleanResult').value = 'Sanitizing...';
-            document.getElementById('finalResult').value = '';
-            document.getElementById('aiScore').classList.add('hidden');
-            document.getElementById('changesLog').innerHTML = '<div class="text-slate-500 italic">Processing...</div>';
+            prepareRewriteView();
 
             const reader = response.body.getReader();
             const decoder = new TextDecoder();
@@ -113,6 +134,11 @@ async function processText(action) {
                     try {
                         const msg = JSON.parse(line);
                         handleStreamEvent(msg);
+                        // the server keeps sending events after an error, ending in an empty result
+                        if (msg.type === 'error') {
+                            await reader.cancel();
+                            return;
+                        }
                     } catch (e) {
                         console.error('Error parsing stream line', e);
                     }
@@ -135,38 +161,54 @@ async function processText(action) {
         }
 
     } catch (err) {
-        alert('Error processing text: ' + err.message);
-        if (document.getElementById('results-panel').classList.contains('hidden')) {
-            document.getElementById('input-panel').classList.remove('opacity-50', 'pointer-events-none');
-        }
+        showNotice('The text could not be processed. ' + err.message);
+        if (action === 'rewrite') showInput();
     } finally {
-        document.getElementById('loading').style.display = 'none';
-        document.getElementById('input-panel').classList.remove('opacity-50', 'pointer-events-none');
+        setBusy(false);
     }
 }
 
-async function handleStreamEvent(msg) {
+function showInput() {
+    show('results-panel', false);
+    show('input-panel', true);
+}
+
+// Clears whatever the previous run left behind before the stream starts.
+function prepareRewriteView() {
+    show('results-panel', true);
+    show('input-panel', false);
+    show('stages', true);
+    show('aiScore', false);
+    show('metricsPanel', false);
+    show('paraAnalysisPanel', false);
+    switchTab('text');
+    setStage('clean');
+
+    document.getElementById('sourceTitle').textContent = 'Cleaned original';
+    document.getElementById('cleanResult').value = '';
+    document.getElementById('finalResult').value = '';
+    document.getElementById('diffView').replaceChildren(el('p', 'note', 'The comparison appears when the rewrite is finished.'));
+    document.getElementById('changesLog').replaceChildren(el('p', 'note', 'Listed when the rewrite is finished.'));
+    window.scrollTo(0, 0);
+}
+
+function handleStreamEvent(msg) {
     if (msg.type === 'error') {
-        alert("⚠️ " + msg.data);
-        // Reset UI state to allow user to see what happened or try sanitization
-        document.getElementById('loading').style.display = 'none';
-        document.getElementById('input-panel').classList.remove('opacity-50', 'pointer-events-none');
-        // If we were in rewrite mode but failed, maybe show input panel again?
-        // But wait, if stream started, we hid input panel.
-        document.getElementById('results-panel').classList.add('hidden');
-        document.getElementById('input-panel').classList.remove('hidden');
+        showNotice(msg.data);
+        showInput();
         return;
     }
 
     if (msg.type === 'stage') {
         if (msg.data.step === 'clean') {
             document.getElementById('cleanResult').value = msg.data.clean_text;
+            setStage('analyze');
         } else if (msg.data.step === 'analyzed') {
-            document.getElementById('changesLog').innerHTML = '<div class="text-amber-400 animate-pulse flex items-center gap-2"><span class="loader h-3 w-3 border-t-amber-400"></span> Rewriting with AI logic...</div>';
+            setStage('rewrite');
         } else if (msg.data.step === 'humanizing') {
-            document.getElementById('changesLog').innerHTML = '<div class="text-purple-400 animate-pulse flex items-center gap-2"><span class="loader h-3 w-3 border-t-purple-400"></span> Humanizing text patterns...</div>';
+            setStage('humanize');
         } else if (msg.data.step === 'verifying') {
-            document.getElementById('changesLog').innerHTML = '<div class="text-blue-400 animate-pulse flex items-center gap-2"><span class="loader h-3 w-3 border-t-blue-400"></span> Verifying improvements...</div>';
+            setStage('verify');
         }
     } else if (msg.type === 'chunk') {
         const finalResult = document.getElementById('finalResult');
@@ -174,149 +216,211 @@ async function handleStreamEvent(msg) {
         finalResult.scrollTop = finalResult.scrollHeight;
     } else if (msg.type === 'done') {
         const data = msg.data;
+        setStage(null);
         History.addSessionEntry('rewrite', _originalText, data.rewritten_text || data.clean_text);
         showResults(data, 'rewrite');
     } else if (msg.type === 'ai_score') {
-        // Late event: AI score arrived after results were already shown
-        const score = msg.data.score;
-        const scoreEl = document.getElementById('aiScore');
-        const getScoreClass = (s) => s >= 7 ? 'text-red-400' : (s >= 4 ? 'text-amber-400' : 'text-emerald-400');
-        const getBorderClass = (s) => s >= 7 ? 'border-red-500/30' : (s >= 4 ? 'border-amber-500/30' : 'border-emerald-500/30');
-
-        scoreEl.innerHTML = `
-                    <span class="text-slate-400 font-medium mr-2">Original AI Score:</span>
-                    <span class="${getScoreClass(score)}">${score}/10</span>
-                `;
-        scoreEl.className = `bg-slate-900/80 backdrop-blur-md border ${getBorderClass(score)} rounded-full px-6 py-2 text-sm font-bold shadow-lg inline-flex items-center justify-center transition-all duration-500`;
-    } else if (msg.type === 'error') {
-        console.error(msg.data);
+        // Late event: the score arrives after the results are already shown
+        renderScore(msg.data.score, msg.data.critique);
     }
 }
 
 function showResults(data, action) {
-    document.getElementById('results-panel').classList.remove('hidden');
-    document.getElementById('input-panel').classList.add('hidden');
-
-    document.getElementById('cleanResult').value = data.clean_text;
+    show('results-panel', true);
+    show('input-panel', false);
 
     if (action === 'rewrite') {
         _rewrittenText = data.rewritten_text;
+        document.getElementById('cleanResult').value = data.clean_text;
         document.getElementById('finalResult').value = data.rewritten_text;
 
-        // Show AI score badge in "calculating" state — actual score arrives via ai_score event
-        const scoreEl = document.getElementById('aiScore');
-        scoreEl.classList.remove('hidden');
-        scoreEl.innerHTML = `
-                    <span class="text-slate-400 font-medium mr-2">Original AI Score:</span>
-                    <span class="text-slate-500 animate-pulse flex items-center gap-2">
-                        <span class="loader h-3 w-3 border-t-slate-400"></span> Calculating...
-                    </span>
-                `;
-        scoreEl.className = `bg-slate-900/80 backdrop-blur-md border border-slate-700/30 rounded-full px-6 py-2 text-sm font-bold shadow-lg inline-flex items-center justify-center`;
+        // the score itself arrives with the ai_score event
+        document.getElementById('aiScore').replaceChildren(
+            el('h2', '', 'AI score of the original'),
+            el('p', 'note', 'Still being estimated…')
+        );
+        show('aiScore', true);
 
         if (data.rewritten_metrics) {
             renderMetrics(data.rewritten_metrics);
-            renderParaAnalysis(data.clean_text, data.rewritten_text, data.rewritten_metrics);
+            renderParaAnalysis(data.rewritten_text, data.rewritten_metrics);
         }
 
-        buildDiffView(data.clean_text, data.rewritten_text);
-
+        buildDiffView(data.clean_text, data.rewritten_text, 'Cleaned original', 'Rewritten');
     } else {
+        document.getElementById('sourceTitle').textContent = 'Original';
+        document.getElementById('cleanResult').value = _originalText;
         document.getElementById('finalResult').value = data.clean_text;
-        document.getElementById('aiScore').classList.add('hidden');
-        document.getElementById('metricsPanel').classList.add('hidden');
-        document.getElementById('paraAnalysisPanel').classList.add('hidden');
+        show('stages', false);
+        show('aiScore', false);
+        show('metricsPanel', false);
+        show('paraAnalysisPanel', false);
+        buildDiffView(_originalText, data.clean_text, 'Original', 'Sanitized');
+        window.scrollTo(0, 0);
     }
 
-    const logDiv = document.getElementById('changesLog');
-    logDiv.innerHTML = '';
+    renderChanges(data.changes || []);
+}
 
-    if (data.changes && data.changes.length > 0) {
-        data.changes.forEach((c, i) => {
-            const div = document.createElement('div');
-            div.className = 'py-1 border-b border-slate-800 last:border-0';
-            div.innerHTML = `<span class="text-slate-600 mr-2">${i + 1}.</span> ${c.description}`;
-            logDiv.appendChild(div);
-        });
-    } else {
-        logDiv.textContent = 'No changes detected.';
+/* ---------- report ---------- */
+
+// The backend describes regex replacements by their pattern; these are the readable names.
+const PATTERN_NAMES = {
+    '[\\u200B-\\u200D\\uFEFF\\u00A0]': 'Removed zero-width characters',
+    '[\\u202A-\\u202E]': 'Removed text-direction marks',
+    'style=["\\\'][^"\\\']*["\\\']': 'Removed inline styles',
+    '\\*': 'Removed asterisks',
+    '\\s+$': 'Trimmed trailing whitespace',
+    '^\\s*#+\\s*': 'Removed heading marks',
+    '\u201c': 'Straightened opening double quotes',
+    '\u201d': 'Straightened closing double quotes',
+    '\u2018': 'Straightened opening single quotes',
+    '\u2019': 'Straightened apostrophes',
+    '\u2013': 'Replaced en dashes with hyphens',
+    '\u2014': 'Replaced em dashes with hyphens',
+    '\u2026': 'Replaced ellipsis characters',
+};
+
+const STEP_NAMES = {
+    'Stripped HTML Tags': 'Stripped HTML tags',
+    'Stripped Markdown Syntax': 'Stripped Markdown',
+    'Applied NFKC Unicode Normalization': 'Normalized Unicode characters',
+    'Fixed Text Encoding': 'Repaired text encoding',
+    'Redacted PII (Emails, URLs, IPs)': 'Masked emails, links or IP addresses',
+    'Removed Emojis': 'Removed emoji',
+    'Redacted Profanity': 'Masked profanity',
+    'Collapsed Excessive Whitespace': 'Collapsed extra whitespace',
+    'Applied AI Rewriting (Clean + Rewrite)': 'Rewrote the text',
+};
+
+function describeChange(description) {
+    const match = /^Replaced '([\s\S]*)' with '[\s\S]*' \((\d+) occurrences\)$/.exec(description);
+    if (!match) return { label: STEP_NAMES[description.trim()] || description.trim(), count: null };
+    return { label: PATTERN_NAMES[match[1]] || `Replaced ${match[1]}`, count: Number(match[2]) };
+}
+
+function renderChanges(changes) {
+    const log = document.getElementById('changesLog');
+    log.replaceChildren();
+
+    if (changes.length === 0) {
+        log.appendChild(el('p', 'note', 'Nothing needed cleaning.'));
+        return;
+    }
+
+    changes.forEach(change => {
+        const { label, count } = describeChange(change.description);
+        const li = el('li');
+        li.appendChild(el('span', '', label));
+        if (count !== null) li.appendChild(el('span', 'times', `${count}×`));
+        log.appendChild(li);
+    });
+}
+
+function renderScore(score, critique) {
+    const panel = document.getElementById('aiScore');
+    panel.replaceChildren(el('h2', '', 'AI score of the original'));
+
+    // the backend sends 0 when the model gave no usable answer; the real scale starts at 1
+    const value = Number(score);
+    if (!value || (critique && critique.error)) {
+        panel.appendChild(el('p', 'note', 'No score this time. The language model did not return a usable estimate.'));
+        return;
+    }
+
+    const reading = el('div', 'score-value');
+    reading.append(el('strong', '', String(score)), el('span', '', 'out of 10'));
+
+    const scale = el('div', 'scale');
+    scale.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 9; i++) scale.appendChild(el('i'));
+    const mark = el('span', 'scale-mark');
+    mark.style.left = `${Math.min(Math.max((value - 1) / 9, 0), 1) * 100}%`;
+    scale.appendChild(mark);
+
+    const ends = el('div', 'scale-ends');
+    ends.append(el('span', '', '1, human'), el('span', '', '10, machine'));
+
+    panel.append(reading, scale, ends);
+
+    const issues = critique && Array.isArray(critique.stylistic_issues) ? critique.stylistic_issues : [];
+    if (issues.length > 0) {
+        panel.appendChild(el('h3', '', 'What the model noticed'));
+        const list = el('ul', 'plain');
+        issues.forEach(issue => list.appendChild(el('li', '', typeof issue === 'string' ? issue : JSON.stringify(issue))));
+        panel.appendChild(list);
     }
 }
 
 function renderMetrics(metrics) {
-    const panel = document.getElementById('metricsPanel');
     const grid = document.getElementById('metricsGrid');
-    panel.classList.remove('hidden');
-    grid.innerHTML = '';
+    grid.replaceChildren();
+    show('metricsPanel', true);
 
     const items = [];
+    const grade = (good, ok) => good ? 'good' : (ok ? 'warn' : 'bad');
+    const percent = n => `${Number(n).toFixed(1)}%`;
 
     const sv = metrics.sentence_variance || {};
-    if (sv.category) {
-        const good = sv.category === 'burstive';
-        const ok = sv.category === 'moderate';
-        items.push({ label: 'Sentence Variety', value: sv.category, good: good, ok: ok });
+    if (sv.signal) {
+        const level = { 'Likely human': 'good', 'Neutral': 'warn', 'Likely AI': 'bad' }[sv.signal];
+        items.push({ label: 'Sentence length variety', value: sv.score, level, found: [sv.judgment] });
     }
 
     const ap = metrics.ai_phrases || {};
     if (ap.count !== undefined) {
-        items.push({ label: 'AI Phrases', value: ap.count === 0 ? 'None found' : ap.count + ' found', good: ap.count === 0, ok: ap.count <= 2 });
+        items.push({ label: 'AI phrases', value: ap.count, level: grade(ap.count === 0, ap.count <= 2), found: ap.phrases });
     }
 
+    // both densities arrive as percentages
     const hd = metrics.hedging || {};
     if (hd.filler_density !== undefined) {
-        const low = hd.filler_density < 0.02;
-        items.push({ label: 'Hedging Density', value: low ? 'Low' : 'Elevated', good: low, ok: hd.filler_density < 0.04 });
+        items.push({ label: 'Filler words', value: percent(hd.filler_density), level: grade(hd.filler_density < 2, hd.filler_density < 4), found: hd.detected_fillers });
     }
 
     const vf = metrics.verb_frequency || {};
-    if (vf.ai_verb_density !== undefined) {
-        const low = vf.ai_verb_density < 0.1;
-        items.push({ label: 'AI Verbs', value: low ? 'Low' : 'Elevated', good: low, ok: vf.ai_verb_density < 0.2 });
+    if (vf.ai_verb_density_percentage !== undefined) {
+        const density = vf.ai_verb_density_percentage;
+        items.push({ label: 'AI-favoured verbs', value: percent(density), level: grade(density < 10, density < 20), found: vf.detected_ai_verbs });
     }
 
     const rep = metrics.repetition || {};
     if (rep.count !== undefined) {
-        items.push({ label: 'Repetition', value: rep.count === 0 ? 'None' : rep.count + ' phrases', good: rep.count === 0, ok: rep.count <= 2 });
+        items.push({ label: 'Repeated phrases', value: rep.count, level: grade(rep.count === 0, rep.count <= 2), found: rep.samples });
     }
 
     const pp = metrics.punctuation_profile || {};
     if (pp.structure_ratio !== undefined) {
-        const balanced = pp.structure_ratio < 0.7;
-        items.push({ label: 'Punctuation', value: balanced ? 'Varied' : 'Rigid', good: balanced, ok: pp.structure_ratio < 0.85 });
+        items.push({ label: 'Formal punctuation share', value: percent(pp.structure_ratio * 100), level: grade(pp.structure_ratio < 0.7, pp.structure_ratio < 0.85) });
     }
 
+    const VERDICTS = { good: 'Fine', warn: 'Watch', bad: 'Stands out' };
     items.forEach(item => {
-        const colorClass = item.good ? 'text-emerald-400 border-emerald-500/20 bg-emerald-500/5' : (item.ok ? 'text-amber-400 border-amber-500/20 bg-amber-500/5' : 'text-red-400 border-red-500/20 bg-red-500/5');
-        const icon = item.good ? 'check_circle' : (item.ok ? 'warning' : 'error');
-        const div = document.createElement('div');
-        div.className = `rounded-xl border px-3 py-2.5 ${colorClass}`;
-        div.innerHTML = `
-                    <div class="flex items-center gap-1.5 mb-1">
-                        <span class="material-symbols-outlined text-[14px]">${icon}</span>
-                        <span class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">${item.label}</span>
-                    </div>
-                    <span class="text-sm font-medium">${item.value}</span>
-                `;
-        grid.appendChild(div);
+        const row = el('tr');
+        const name = el('th', '', item.label);
+        name.scope = 'row';
+
+        const found = [...new Set(item.found || [])];
+        if (found.length > 0) {
+            const extra = found.length > 8 ? ` and ${found.length - 8} more` : '';
+            name.appendChild(el('span', 'found', found.slice(0, 8).join(', ') + extra));
+        }
+
+        row.append(name, el('td', '', String(item.value)), el('td', `verdict ${item.level}`, VERDICTS[item.level]));
+        grid.appendChild(row);
     });
 }
 
-// Per-Paragraph Analysis (Step 7)
-function renderParaAnalysis(originalText, rewrittenText, metrics) {
-    const panel = document.getElementById('paraAnalysisPanel');
+function renderParaAnalysis(rewrittenText, metrics) {
     const grid = document.getElementById('paraAnalysisGrid');
-    panel.classList.remove('hidden');
-    grid.innerHTML = '';
+    grid.replaceChildren();
 
     const paragraphs = rewrittenText.split(/\n\n+/).filter(p => p.trim().length > 0);
-    if (paragraphs.length <= 1) {
-        panel.classList.add('hidden');
-        return;
-    }
+    show('paraAnalysisPanel', paragraphs.length > 1);
+    if (paragraphs.length <= 1) return;
 
-    paragraphs.forEach((para, i) => {
-        const wordCount = para.split(/\s+/).length;
+    paragraphs.forEach(para => {
+        const wordCount = para.trim().split(/\s+/).length;
         const sentences = para.split(/(?<=[.!?])\s+/).filter(s => s.trim());
         const avgSentLen = sentences.length > 0 ? Math.round(wordCount / sentences.length) : wordCount;
 
@@ -325,97 +429,91 @@ function renderParaAnalysis(originalText, rewrittenText, metrics) {
         const variance = sentLengths.length > 1 ?
             Math.round(sentLengths.reduce((sum, len) => sum + Math.pow(len - avgSentLen, 2), 0) / sentLengths.length) : 0;
 
-        let score = 'good';
-        let scoreLabel = 'Natural';
-        let scoreColor = 'emerald';
-        if (hasAiPhrase) { score = 'bad'; scoreLabel = 'AI Phrase'; scoreColor = 'red'; }
-        else if (variance < 5 && sentences.length > 2) { score = 'warn'; scoreLabel = 'Uniform'; scoreColor = 'amber'; }
-        else if (avgSentLen > 25) { score = 'warn'; scoreLabel = 'Long sentences'; scoreColor = 'amber'; }
+        let verdict = ['good', 'Natural'];
+        if (hasAiPhrase) verdict = ['bad', 'AI phrase'];
+        else if (variance < 5 && sentences.length > 2) verdict = ['warn', 'Uniform'];
+        else if (avgSentLen > 25) verdict = ['warn', 'Long sentences'];
 
-        const div = document.createElement('div');
-        div.className = `para-score flex items-start gap-3 p-3 rounded-xl border border-${scoreColor}-500/20 bg-${scoreColor}-500/5`;
-        div.innerHTML = `
-                    <div class="flex-shrink-0 w-7 h-7 rounded-full bg-${scoreColor}-500/20 flex items-center justify-center text-${scoreColor}-400 text-xs font-bold">${i + 1}</div>
-                    <div class="flex-grow min-w-0">
-                        <p class="text-xs text-slate-400 truncate mb-1">${para.substring(0, 80)}${para.length > 80 ? '...' : ''}</p>
-                        <div class="flex gap-3 text-[10px] text-slate-500">
-                            <span>${wordCount} words</span>
-                            <span>${sentences.length} sentences</span>
-                            <span>Avg: ${avgSentLen} w/s</span>
-                        </div>
-                    </div>
-                    <span class="flex-shrink-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-${scoreColor}-500/15 text-${scoreColor}-400">${scoreLabel}</span>
-                `;
-        grid.appendChild(div);
+        const row = el('tr');
+        const excerpt = el('th');
+        excerpt.scope = 'row';
+        excerpt.append(
+            el('span', 'excerpt', para.length > 80 ? para.substring(0, 80) + '…' : para),
+            el('span', 'found', `${wordCount} words, ${sentences.length} sentences, ${avgSentLen} words per sentence`)
+        );
+        row.append(excerpt, el('td', `verdict ${verdict[0]}`, verdict[1]));
+        grid.appendChild(row);
     });
 }
 
-// Diff View (Step 4)
-function buildDiffView(original, rewritten) {
-    const diffEl = document.getElementById('diffView');
+/* ---------- differences ---------- */
 
-    const origWords = original.split(/(\s+)/);
-    const newWords = rewritten.split(/(\s+)/);
+const HIDDEN_CHARS = {
+    '\u200B': 'zero-width space', '\u200C': 'zero-width non-joiner', '\u200D': 'zero-width joiner',
+    '\uFEFF': 'byte-order mark', '\u2060': 'word joiner', '\u00AD': 'soft hyphen',
+    '\u200E': 'left-to-right mark', '\u200F': 'right-to-left mark',
+    '\u202A': 'direction mark', '\u202B': 'direction mark', '\u202C': 'direction mark',
+    '\u202D': 'direction mark', '\u202E': 'direction mark',
+};
+const HIDDEN_CHAR_SPLIT = /([\u200B-\u200F\u202A-\u202E\u2060\u00AD\uFEFF])/;
 
-    const origSet = new Set(origWords.filter(w => w.trim()));
-    const newSet = new Set(newWords.filter(w => w.trim()));
-
-    let html = '<div class="mb-3 pb-2 border-b border-white/5">';
-    html += '<span class="text-[10px] uppercase tracking-wider font-semibold text-slate-500">Original → Rewritten differences</span>';
-    html += '</div>';
-
-    html += '<div class="mb-4"><span class="text-[10px] uppercase tracking-wider font-semibold text-slate-600 mr-3">Original:</span>';
-    origWords.forEach(word => {
-        if (!word.trim()) { html += word; return; }
-        if (!newSet.has(word)) {
-            html += `<span class="diff-removed">${word}</span>`;
-        } else {
-            html += word;
-        }
+// Appends a word, swapping any hidden character for a visible label.
+function appendWithTraces(parent, word) {
+    word.split(HIDDEN_CHAR_SPLIT).forEach(part => {
+        if (!part) return;
+        parent.append(HIDDEN_CHARS[part] ? el('span', 'trace-char', HIDDEN_CHARS[part]) : part);
     });
-    html += '</div>';
+}
 
-    html += '<div><span class="text-[10px] uppercase tracking-wider font-semibold text-slate-600 mr-3">Rewritten:</span>';
-    newWords.forEach(word => {
-        if (!word.trim()) { html += word; return; }
-        if (!origSet.has(word)) {
-            html += `<span class="diff-added">${word}</span>`;
-        } else {
-            html += word;
-        }
-    });
-    html += '</div>';
+function buildDiffView(original, rewritten, originalLabel, rewrittenLabel) {
+    const origWords = original.split(/([^\S\uFEFF]+)/);
+    const newWords = rewritten.split(/([^\S\uFEFF]+)/);
+    const origSet = new Set(origWords);
+    const newSet = new Set(newWords);
 
-    diffEl.innerHTML = html;
+    const column = (label, words, otherSet, tag, className) => {
+        const section = el('section');
+        section.appendChild(el('h3', '', label));
+        const body = el('div');
+        words.forEach(word => {
+            if (!word.trim() || otherSet.has(word)) {
+                appendWithTraces(body, word);
+            } else {
+                const change = el(tag, className);
+                appendWithTraces(change, word);
+                body.appendChild(change);
+            }
+        });
+        section.appendChild(body);
+        return section;
+    };
+
+    document.getElementById('diffView').replaceChildren(
+        column(originalLabel, origWords, newSet, 'del', 'diff-removed'),
+        column(rewrittenLabel, newWords, origSet, 'ins', 'diff-added')
+    );
 }
 
 // Tab Switching
 function switchTab(tab) {
-    const textEl = document.getElementById('finalResult');
-    const diffEl = document.getElementById('diffView');
-    const tabText = document.getElementById('tabText');
-    const tabDiff = document.getElementById('tabDiff');
+    const isText = tab === 'text';
+    show('finalResult', isText);
+    show('diffView', !isText);
 
-    if (tab === 'text') {
-        textEl.classList.remove('hidden');
-        diffEl.classList.add('hidden');
-        tabText.className = tabText.className.replace('tab-inactive', 'tab-active');
-        tabDiff.className = tabDiff.className.replace('tab-active', 'tab-inactive');
-    } else {
-        textEl.classList.add('hidden');
-        diffEl.classList.remove('hidden');
-        tabDiff.className = tabDiff.className.replace('tab-inactive', 'tab-active');
-        tabText.className = tabText.className.replace('tab-active', 'tab-inactive');
-    }
+    [['tabText', isText], ['tabDiff', !isText]].forEach(([id, active]) => {
+        const button = document.getElementById(id);
+        button.classList.toggle('tab-active', active);
+        button.classList.toggle('tab-inactive', !active);
+        button.setAttribute('aria-selected', String(active));
+    });
 }
 
 function reset() {
-    document.getElementById('results-panel').classList.add('hidden');
-    document.getElementById('input-panel').classList.remove('hidden');
+    showInput();
+    hideNotice();
     document.getElementById('rawText').value = '';
     document.getElementById('rawText').dispatchEvent(new Event('input'));
     document.getElementById('fileInput').value = '';
-    document.getElementById('paraAnalysisPanel').classList.add('hidden');
     switchTab('text');
     _originalText = '';
     _rewrittenText = '';
@@ -435,10 +533,19 @@ async function copyResult() {
     try {
         await navigator.clipboard.writeText(text);
         const btn = document.getElementById('copyBtn');
+        if (btn.dataset.busy) return;
+        btn.dataset.busy = '1';
         const originalHTML = btn.innerHTML;
-        btn.innerHTML = `<span class="material-symbols-outlined text-[14px]">check</span> Copied`;
-        setTimeout(() => btn.innerHTML = originalHTML, 2000);
+        btn.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>Copied';
+        setTimeout(() => { btn.innerHTML = originalHTML; delete btn.dataset.busy; }, 2000);
     } catch (err) {
         console.error('Failed to copy:', err);
+        showNotice('Copying was blocked by the browser. Select the text and copy it yourself.');
     }
 }
+
+// Close the download menu after a choice or a click elsewhere
+document.addEventListener('click', (e) => {
+    const menu = document.getElementById('downloadMenu');
+    if (menu.open && !e.target.closest('summary')) menu.open = false;
+});

@@ -91,7 +91,7 @@ const AuthUI = (() => {
             authBtn.onclick = null;
             logoutBtn.classList.remove("hidden");
         } else {
-            authLabel.textContent = "Sign In";
+            authLabel.textContent = "Sign in";
             authBtn.onclick = () => openModal();
             logoutBtn.classList.add("hidden");
         }
@@ -100,11 +100,11 @@ const AuthUI = (() => {
     function openModal() {
         _isRegisterMode = false;
         _resetForm();
-        _modal.classList.remove("hidden");
+        _modal.showModal();
     }
 
     function closeModal() {
-        _modal.classList.add("hidden");
+        _modal.close();
         _clearError();
     }
 
@@ -118,11 +118,14 @@ const AuthUI = (() => {
         const submitBtn = document.getElementById("authSubmitBtn");
         const toggleText = document.getElementById("authToggleText");
 
-        title.textContent = _isRegisterMode ? "Create Account" : "Welcome Back";
-        submitBtn.textContent = _isRegisterMode ? "Register" : "Sign In";
-        toggleText.innerHTML = _isRegisterMode
-            ? 'Already have an account? <button class="text-blue-400 hover:text-blue-300 font-medium" onclick="AuthUI.toggleMode()">Sign In</button>'
-            : 'No account? <button class="text-blue-400 hover:text-blue-300 font-medium" onclick="AuthUI.toggleMode()">Register</button>';
+        title.textContent = _isRegisterMode ? "Create an account" : "Sign in";
+        submitBtn.textContent = _isRegisterMode ? "Create account" : "Sign in";
+        const switchBtn = document.createElement("button");
+        switchBtn.type = "button";
+        switchBtn.className = "link";
+        switchBtn.textContent = _isRegisterMode ? "Sign in" : "Create an account";
+        switchBtn.onclick = toggleMode;
+        toggleText.replaceChildren(_isRegisterMode ? "Already have an account? " : "No account yet? ", switchBtn);
 
         document.getElementById("authEmail").value = "";
         document.getElementById("authPassword").value = "";
@@ -146,13 +149,13 @@ const AuthUI = (() => {
         const password = document.getElementById("authPassword").value;
 
         if (!email || !password) {
-            _showError("Please fill in all fields");
+            _showError("Enter both an email and a password.");
             return;
         }
 
         const submitBtn = document.getElementById("authSubmitBtn");
         submitBtn.disabled = true;
-        submitBtn.textContent = "Please wait...";
+        submitBtn.textContent = "One moment…";
 
         try {
             if (_isRegisterMode) {
@@ -168,7 +171,7 @@ const AuthUI = (() => {
             _showError(err.message);
         } finally {
             submitBtn.disabled = false;
-            submitBtn.textContent = _isRegisterMode ? "Register" : "Sign In";
+            submitBtn.textContent = _isRegisterMode ? "Create account" : "Sign in";
         }
     }
 

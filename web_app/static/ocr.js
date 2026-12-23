@@ -14,7 +14,7 @@ const OCR = {
 
         const allowed = ['image/png', 'image/jpeg', 'image/webp'];
         if (!allowed.includes(file.type)) {
-            alert('Unsupported image type. Please use PNG, JPEG, or WebP.');
+            showNotice('That image type is not supported. Use PNG, JPEG or WebP.');
             return;
         }
 
@@ -43,10 +43,10 @@ const OCR = {
             textarea.dispatchEvent(new Event('input'));
 
             if (!data.content) {
-                this._showWarning('No text detected in the image.');
+                showNotice('No text was found in the image.');
             }
         } catch (err) {
-            alert('Error extracting text: ' + err.message);
+            showNotice('The text in the image could not be read. ' + err.message);
             this.clearPreview();
         } finally {
             this.setLoading(false);
@@ -110,20 +110,7 @@ const OCR = {
         document.querySelectorAll('#input-panel button[onclick^="processText"]')
             .forEach(btn => {
                 btn.disabled = on;
-                btn.classList.toggle('opacity-50', on);
-                btn.classList.toggle('pointer-events-none', on);
             });
-    },
-
-    _showWarning(message) {
-        const status = document.getElementById('ocrStatus');
-        if (!status) return;
-        status.classList.remove('hidden');
-        status.innerHTML = `
-            <span class="material-symbols-outlined text-amber-400 text-[18px]">warning</span>
-            <span class="text-xs text-amber-400 font-medium">${message}</span>
-        `;
-        setTimeout(() => status.classList.add('hidden'), 4000);
     },
 };
 

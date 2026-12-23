@@ -47,25 +47,26 @@ const History = (() => {
         renderPanel();
     }
 
-    function toggle() {
-        _isOpen = !_isOpen;
-        const panel = document.getElementById("historyPanel");
+    function _setOpen(open) {
+        _isOpen = open;
+        document.getElementById("historyPanel").classList.toggle("is-open", open);
+        document.getElementById("historyBtn").setAttribute("aria-expanded", String(open));
+    }
 
+    function toggle() {
         if (_isOpen) {
-            panel.classList.remove("translate-x-full");
-            panel.classList.add("translate-x-0");
-            renderPanel();
-        } else {
-            panel.classList.remove("translate-x-0");
-            panel.classList.add("translate-x-full");
+            close();
+            return;
         }
+        _setOpen(true);
+        document.getElementById("historyClose").focus();
+        renderPanel();
     }
 
     function close() {
-        _isOpen = false;
-        const panel = document.getElementById("historyPanel");
-        panel.classList.remove("translate-x-0");
-        panel.classList.add("translate-x-full");
+        if (!_isOpen) return;
+        _setOpen(false);
+        document.getElementById("historyBtn").focus();
     }
 
     async function renderPanel() {
@@ -100,40 +101,32 @@ const History = (() => {
 
     function _buildCard(entry) {
         const div = document.createElement("div");
-        div.className =
-            "p-3 rounded-xl border border-theme-divider bg-theme-navbar hover:bg-white/10 transition-colors cursor-pointer group";
+        div.className = "entry";
 
-        const isRewrite = entry.action_type === "rewrite";
-        const badgeColor = isRewrite ? "blue" : "amber";
-        const badgeLabel = isRewrite ? "Rewrite" : "Clean";
-
+        const label = entry.action_type === "rewrite" ? "Rewritten" : "Sanitized";
         const preview =
             entry.input_text.length > 80
-                ? entry.input_text.substring(0, 80) + "..."
+                ? entry.input_text.substring(0, 80) + "…"
                 : entry.input_text;
 
-        const timeStr = _formatTime(entry.created_at);
-
         div.innerHTML = `
-            <div class="flex items-center justify-between mb-2">
-                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-${badgeColor}-500/15 text-${badgeColor}-400">${badgeLabel}</span>
-                <div class="flex items-center gap-2">
-                    <span class="text-[10px] text-theme-muted">${timeStr}</span>
-                    ${entry.id ? `<button class="hidden group-hover:block text-theme-muted hover:text-red-400 transition-colors" onclick="event.stopPropagation(); History.deleteEntry(${entry.id})">
-                        <span class="material-symbols-outlined text-[14px]">close</span>
-                    </button>` : ""}
-                </div>
-            </div>
-            <p class="text-xs text-theme-secondary leading-relaxed">${_escapeHtml(preview)}</p>
+            <button class="entry-open" type="button">
+                <span class="entry-meta">${label}<time>${_formatTime(entry.created_at)}</time></span>
+                <p>${_escapeHtml(preview)}</p>
+            </button>
+            ${entry.id ? `<button class="btn btn-quiet btn-icon" type="button" aria-label="Delete this entry" onclick="History.deleteEntry(${entry.id})">
+                <svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>
+            </button>` : ""}
         `;
 
-        div.onclick = () => _loadEntry(entry);
+        div.querySelector(".entry-open").onclick = () => _loadEntry(entry);
         return div;
     }
 
     function _loadEntry(entry) {
         const rawText = document.getElementById("rawText");
         rawText.value = entry.input_text;
+        rawText.dispatchEvent(new Event("input"));
 
         const resultsPanel = document.getElementById("results-panel");
         const inputPanel = document.getElementById("input-panel");
@@ -227,3 +220,6 @@ const History = (() => {
 
 
 document.addEventListener("DOMContentLoaded", () => History.init());
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") History.close();
+});

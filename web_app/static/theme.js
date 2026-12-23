@@ -17,7 +17,6 @@ const Theme = (() => {
 
     function apply(theme) {
         document.documentElement.setAttribute("data-theme", theme);
-        _updateIcon(theme);
     }
 
     function toggle() {
@@ -25,12 +24,6 @@ const Theme = (() => {
         const next = current === "dark" ? "light" : "dark";
         localStorage.setItem(STORAGE_KEY, next);
         apply(next);
-    }
-
-    function _updateIcon(theme) {
-        const icon = document.getElementById("themeToggleIcon");
-        if (!icon) return;
-        icon.textContent = theme === "dark" ? "light_mode" : "dark_mode";
     }
 
     function init() {

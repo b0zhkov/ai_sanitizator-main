@@ -5,751 +5,216 @@
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>AI Sanitizator & Rewriter</title>
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <link href="https://fonts.googleapis.com" rel="preconnect" />
-    <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
-        rel="stylesheet" />
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
-        rel="stylesheet" />
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://unpkg.com/docx@7.1.0/build/index.js"></script>
-    <style type="text/tailwindcss">
-        :root {
-            /* Base Colors & Backgrounds */
-            --primary: #1e40af;
-            --secondary: #d946ef;
-
-            /* Default to Dark Mode Variables */
-            --bg-body: #05050A;
-            --bg-ambient-1: rgba(30, 27, 75, 0.4);
-            --bg-ambient-2: rgba(30, 58, 138, 0.2);
-            
-            --glass-bg: rgba(10, 10, 15, 0.45);
-            --glass-border: rgba(255, 255, 255, 0.06);
-            --glass-shadow: rgba(0, 0, 0, 0.6);
-
-            --text-primary: #cbd5e1; /* slate-300 */
-            --text-heading: #ffffff;
-            --text-secondary: #94a3b8; /* slate-400 */
-            --text-muted: #64748b; /* slate-500 */
-
-            --input-bg: rgba(10, 10, 15, 0.6); /* #0a0a0f/60 */
-            --input-border: rgba(30, 41, 59, 0.6); /* slate-800/60 */
-            --input-placeholder: #475569; /* slate-600 */
-            --input-text: #e2e8f0; /* slate-200 */
-            --input-focus-bg: rgba(12, 12, 20, 0.8);
-
-            --navbar-bg-color: rgba(255, 255, 255, 0.05); /* white/5 */
-            --navbar-border: rgba(255, 255, 255, 0.05);
-            
-            --dropdown-bg: #0f172a; /* solid slate-900 */
-            --dropdown-hover: #1e293b; /* slate-800 */
-
-            --card-bg: rgba(0, 0, 0, 0.2); 
-            --divider: rgba(255, 255, 255, 0.05);
-
-            --btn-glass-hover: rgba(255, 255, 255, 0.05);
-            --icon-color: rgba(96, 165, 250, 0.8); /* blue-400/80 */
-            --icon-hover: #93c5fd; /* blue-300 */
-
-            --diff-added-bg: rgba(34, 197, 94, 0.12);
-            --diff-added-text: #86efac;
-            --diff-added-border: rgba(34, 197, 94, 0.4);
-
-            --diff-removed-bg: rgba(239, 68, 68, 0.12);
-            --diff-removed-text: #fca5a5;
-            --diff-removed-border: rgba(239, 68, 68, 0.4);
-
-            --btn-secondary-bg: rgba(15, 23, 42, 0.6);
-            --btn-secondary-border: rgba(51, 65, 85, 0.5);
-            --btn-secondary-hover-bg: #1e293b;
-            --btn-secondary-hover-border: rgba(245, 158, 11, 0.3);
-
-            --scrollbar-track: rgba(255, 255, 255, 0.01);
-            --scrollbar-thumb: rgba(255, 255, 255, 0.08);
-            --scrollbar-thumb-hover: rgba(255, 255, 255, 0.15);
-            
-            --selection-bg: rgba(59, 130, 246, 0.3);
-        }
-
-        :root[data-theme="light"] {
-           
-            --bg-body: #f8fafc;
-            --bg-ambient-1: rgba(59, 130, 246, 0.08);
-            --bg-ambient-2: rgba(219, 234, 254, 0.3);
-
-            --glass-bg: rgba(255, 255, 255, 0.65);
-            --glass-border: rgba(255, 255, 255, 0.8);
-            --glass-shadow: rgba(0, 0, 0, 0.08);
-
-            --text-primary: #334155; /* slate-700/800 */
-            --text-heading: #0f172a; /* slate-900 */
-            --text-secondary: #64748b; /* slate-500 */
-            --text-muted: #94a3b8; /* slate-400 */
-
-            --input-bg: rgba(255, 255, 255, 0.4);
-            --input-border: rgba(203, 213, 225, 0.6); /* slate-200/60 */
-            --input-placeholder: #94a3b8; /* slate-400 */
-            --input-text: #1e293b; /* slate-800 */
-            --input-focus-bg: rgba(255, 255, 255, 0.8);
-
-            --navbar-bg-color: rgba(255, 255, 255, 0.6);
-            --navbar-border: rgba(255, 255, 255, 0.8);
-
-            --dropdown-bg: rgba(255, 255, 255, 0.95); /* basically solid white */
-            --dropdown-hover: #f1f5f9; /* slate-100 */
-
-            --card-bg: rgba(255, 255, 255, 0.5);
-            --divider: rgba(0, 0, 0, 0.05);
-
-            --btn-glass-hover: rgba(0, 0, 0, 0.05);
-            --icon-color: #2563eb; /* blue-600 */
-            --icon-hover: #1d4ed8; /* blue-700 */
-
-            --diff-added-bg: rgba(34, 197, 94, 0.1);
-            --diff-added-text: #15803d; /* green-700 */
-            --diff-added-border: rgba(34, 197, 94, 0.5);
-
-            --diff-removed-bg: rgba(239, 68, 68, 0.1);
-            --diff-removed-text: #b91c1c; /* red-700 */
-            --diff-removed-border: rgba(239, 68, 68, 0.5);
-
-            --btn-secondary-bg: rgba(0, 0, 0, 0.04);
-            --btn-secondary-border: rgba(0, 0, 0, 0.05);
-            --btn-secondary-hover-bg: rgba(0, 0, 0, 0.08);
-            --btn-secondary-hover-border: rgba(0, 0, 0, 0.1);
-
-            --scrollbar-track: rgba(0, 0, 0, 0.02);
-            --scrollbar-thumb: rgba(0, 0, 0, 0.1);
-            --scrollbar-thumb-hover: rgba(0, 0, 0, 0.2);
-
-            --selection-bg: rgba(191, 219, 254, 1);
-        }
-
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: var(--bg-body);
-            color: var(--text-primary);
-            transition: background-color 0.3s ease, color 0.3s ease;
-        }
-
-        .bg-ambient {
-            background-image: 
-                radial-gradient(circle at 20% 0%, var(--bg-ambient-1) 0%, transparent 50%),
-                radial-gradient(circle at 80% 10%, var(--bg-ambient-2) 0%, transparent 40%);
-            background-attachment: fixed;
-        }
-
-        .glass-card {
-            background: var(--glass-bg);
-            backdrop-filter: blur(32px);
-            -webkit-backdrop-filter: blur(32px);
-            border: 1px solid var(--glass-border);
-            box-shadow: 0 35px 60px -15px var(--glass-shadow);
-        }
-
-        textarea::-webkit-scrollbar, .diff-view::-webkit-scrollbar {
-            width: 6px;
-        }
-
-        textarea::-webkit-scrollbar-track, .diff-view::-webkit-scrollbar-track {
-            background: var(--scrollbar-track);
-        }
-
-        textarea::-webkit-scrollbar-thumb, .diff-view::-webkit-scrollbar-thumb {
-            background: var(--scrollbar-thumb);
-            border-radius: 99px;
-        }
-
-        textarea::-webkit-scrollbar-thumb:hover, .diff-view::-webkit-scrollbar-thumb:hover {
-            background: var(--scrollbar-thumb-hover);
-        }
-
-        .input-glow:focus-within {
-            box-shadow: 0 0 40px -10px rgba(30, 58, 138, 0.25);
-            border-color: rgba(30, 58, 138, 0.4);
-        }
-
-        @keyframes subtle-float {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-3px); }
-        }
-
-        .animate-float {
-            animation: subtle-float 6s ease-in-out infinite;
-        }
-
-        .loader {
-            border-top-color: #3b82f6;
-            -webkit-animation: spinner 1.5s linear infinite;
-            animation: spinner 1.5s linear infinite;
-        }
-
-        @keyframes spinner {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-
-        .btn-glow-gold {
-             box-shadow: 0 0 15px rgba(217, 119, 6, 0.15);
-        }
-
-        .btn-glow-blue {
-             box-shadow: 0 0 25px rgba(29, 78, 216, 0.25);
-        }
-        
-        /* Light mode specific glow adjustments */
-        :root[data-theme="light"] .btn-glow-blue {
-             box-shadow: 0 10px 25px -5px rgba(30, 64, 175, 0.4);
-        }
-
-        .diff-added {
-            background: var(--diff-added-bg);
-            color: var(--diff-added-text);
-            border-left: 2px solid var(--diff-added-border);
-            padding: 1px 4px;
-        }
-
-        .diff-removed {
-            background: var(--diff-removed-bg);
-            color: var(--diff-removed-text);
-            text-decoration: line-through;
-            border-left: 2px solid var(--diff-removed-border);
-            padding: 1px 4px;
-        }
-
-        .diff-view {
-            font-family: 'Inter', sans-serif;
-            font-size: 0.875rem;
-            line-height: 1.7;
-            white-space: pre-wrap;
-            word-wrap: break-word;
-        }
-
-        .strength-slider {
-            -webkit-appearance: none;
-            appearance: none;
-            height: 4px;
-            border-radius: 99px;
-            outline: none;
-            background: linear-gradient(to right, #22c55e, #eab308, #ef4444);
-        }
-
-        .strength-slider::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 16px;
-            height: 16px;
-            border-radius: 50%;
-            background: white;
-            cursor: pointer;
-            box-shadow: 0 0 8px rgba(0,0,0,0.4);
-        }
-
-        .para-score {
-            transition: all 0.2s ease;
-        }
-
-        .para-score:hover {
-            transform: scale(1.02);
-        }
-
-        .tab-active {
-            border-bottom: 2px solid #3b82f6;
-            color: var(--tab-active-text);
-        }
-
-        .tab-inactive {
-            border-bottom: 2px solid transparent;
-            color: var(--text-muted);
-        }
-
-        .tab-inactive:hover {
-            color: var(--text-secondary);
-        }
-
-        #historyPanel {
-            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        #authModal .modal-backdrop {
-            transition: opacity 0.2s ease;
-        }
-
-        /* Utility classes for variable mapping */
-        .text-theme-heading { color: var(--text-heading); }
-        .text-theme-primary { color: var(--text-primary); }
-        .text-theme-secondary { color: var(--text-secondary); }
-        .text-theme-muted { color: var(--text-muted); }
-        
-        .bg-theme-navbar { background-color: var(--navbar-bg-color); border-color: var(--navbar-border); }
-        .bg-theme-dropdown { background-color: var(--dropdown-bg); border-color: var(--navbar-border); }
-        .hover-theme-dropdown:hover { background-color: var(--dropdown-hover); }
-        
-        .icon-theme { color: var(--icon-color); }
-        .icon-theme:hover { color: var(--icon-hover); }
-
-        .input-theme {
-            background-color: var(--input-bg);
-            border-color: var(--input-border);
-            color: var(--input-text);
-        }
-        .input-theme::placeholder { color: var(--input-placeholder); }
-        .input-theme:focus { background-color: var(--input-focus-bg); }
-        
-        .border-theme-divider { border-color: var(--divider); }
-        .btn-theme-secondary {
-            background-color: var(--btn-secondary-bg);
-            border-color: var(--btn-secondary-border);
-        }
-        .btn-theme-secondary:hover {
-            background-color: var(--btn-secondary-hover-bg);
-            border-color: var(--btn-secondary-hover-border);
-        }
-        .hover-theme-bg:hover {
-            background-color: var(--btn-glass-hover);
-        }
-
-        /* OCR: locked textarea state */
-        .textarea-locked {
-            opacity: 0.55;
-            cursor: not-allowed;
-            background-image: repeating-linear-gradient(
-                -45deg,
-                transparent,
-                transparent 8px,
-                rgba(100, 116, 139, 0.04) 8px,
-                rgba(100, 116, 139, 0.04) 16px
-            );
-        }
-
-        /* OCR: image preview thumbnail */
-        .ocr-thumb {
-            width: 56px;
-            height: 56px;
-            object-fit: cover;
-            border-radius: 0.75rem;
-            border: 1px solid var(--glass-border);
-        }
-    </style>
+    <!-- loaded first so the saved theme is applied before anything is painted -->
+    <script src="/static/theme.js"></script>
+    <link rel="stylesheet" href="/static/styles.css" />
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script defer src="https://unpkg.com/docx@7.1.0/build/index.js"></script>
 </head>
 
-<body class="bg-ambient min-h-screen flex flex-col items-center justify-center p-4 selection:bg-blue-500/30">
-    <div class="w-full max-w-4xl mx-auto space-y-8 animate-fade-in py-12">
-        <nav class="flex justify-center items-center mb-4">
-            <div
-                class="flex items-center gap-3 px-5 py-2 rounded-full bg-theme-navbar border backdrop-blur-md transition-colors duration-300">
-                <span class="material-symbols-outlined icon-theme text-xl">auto_fix_high</span>
-                <span class="text-sm font-medium text-theme-primary tracking-wide">AI Sanitizator</span>
+<body>
+    <!-- Icons: Lucide, ISC License -->
+    <svg hidden>
+        <symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M10 9H8" /> <path d="M16 13H8" /> <path d="M16 17H8" /></symbol>
+        <symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /> <circle cx="9" cy="9" r="2" /> <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></symbol>
+        <symbol id="i-camera" viewBox="0 0 24 24"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z" /> <circle cx="12" cy="13" r="3" /></symbol>
+        <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /> <path d="M12 7v5l4 2" /></symbol>
+        <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /> <path d="M12 2v2" /> <path d="M12 20v2" /> <path d="m4.93 4.93 1.41 1.41" /> <path d="m17.66 17.66 1.41 1.41" /> <path d="M2 12h2" /> <path d="M20 12h2" /> <path d="m6.34 17.66-1.41 1.41" /> <path d="m19.07 4.93-1.41 1.41" /></symbol>
+        <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></symbol>
+        <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /> <circle cx="12" cy="7" r="4" /></symbol>
+        <symbol id="i-log-out" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5" /> <path d="M21 12H9" /> <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /></symbol>
+        <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol>
+        <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+        <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol>
+        <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21" /> <path d="m5.082 11.09 8.828 8.828" /></symbol>
+        <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7" /> <path d="M19 12H5" /></symbol>
+    </svg>
 
-                <div class="w-px h-4 bg-gray-500/20 mx-1"></div>
-
-                <button
-                    class="flex items-center gap-1 text-xs text-theme-muted hover:text-theme-primary transition-colors px-2 py-1 rounded-lg hover:bg-white/5"
-                    onclick="Theme.toggle()" title="Switch Theme">
-                    <span class="material-symbols-outlined text-[18px]" id="themeToggleIcon">light_mode</span>
-                </button>
-
-                <button
-                    class="flex items-center gap-1 text-xs text-theme-muted hover:text-theme-primary transition-colors px-2 py-1 rounded-lg hover:bg-white/5"
-                    onclick="History.toggle()" title="History">
-                    <span class="material-symbols-outlined text-[18px]">history</span>
-                </button>
-
-                <button
-                    class="flex items-center gap-1 text-xs text-theme-muted hover:text-theme-primary transition-colors px-2 py-1 rounded-lg hover:bg-white/5"
-                    id="authNavBtn" title="Account">
-                    <span class="material-symbols-outlined text-[18px]">person</span>
-                    <span id="authNavLabel" class="hidden sm:inline">Sign In</span>
-                </button>
-
-                <button
-                    class="hidden text-xs text-slate-500 hover:text-red-300 transition-colors px-2 py-1 rounded-lg hover:bg-white/5"
-                    id="logoutBtn" onclick="AuthUI.handleLogout()" title="Logout">
-                    <span class="material-symbols-outlined text-[18px]">logout</span>
-                </button>
-            </div>
-        </nav>
-
-        <header class="text-center space-y-3 mb-10">
-            <h1 class="text-3xl md:text-5xl font-semibold tracking-tight text-theme-heading pb-1 drop-shadow-lg">
-                Clean & Enhance Your Text
-            </h1>
-            <p class="text-theme-secondary text-base md:text-lg max-w-lg mx-auto font-light leading-relaxed">
-                Remove invisible characters or rewrite content with advanced AI logic.
-            </p>
-        </header>
-
-        <main class="glass-card rounded-[2rem] p-6 md:p-10 transition-all duration-500" id="input-panel">
-            <div class="flex flex-col sm:flex-row justify-between items-center gap-4 mb-6">
-                <div class="flex items-center gap-3">
-                    <label
-                        class="group relative inline-flex items-center justify-center px-5 py-2.5 text-sm font-medium text-theme-primary transition-all duration-300 bg-theme-navbar border border-theme-divider rounded-xl hover:bg-white/10 hover:text-theme-heading cursor-pointer hover:border-blue-500/20 overflow-hidden shadow-sm">
-                        <span
-                            class="material-symbols-outlined text-[20px] mr-2 icon-theme group-hover:scale-110 transition-transform">upload_file</span>
-                        Upload Document
-                        <input accept=".txt,.docx,.pdf,.html" class="hidden" id="fileInput" type="file" />
-                    </label>
-
-                    <!-- Image upload button -->
-                    <label
-                        class="group relative inline-flex items-center justify-center px-5 py-2.5 text-sm font-medium text-theme-primary transition-all duration-300 bg-theme-navbar border border-theme-divider rounded-xl hover:bg-white/10 hover:text-theme-heading cursor-pointer hover:border-purple-500/20 overflow-hidden shadow-sm">
-                        <span
-                            class="material-symbols-outlined text-[20px] mr-2 text-purple-400/80 group-hover:scale-110 transition-transform">image</span>
-                        Upload Image
-                        <input accept="image/*" class="hidden" id="ocrFileInput" type="file" />
-                    </label>
-
-                    <!-- Camera capture button -->
-                    <label
-                        class="group relative inline-flex items-center justify-center px-5 py-2.5 text-sm font-medium text-theme-primary transition-all duration-300 bg-theme-navbar border border-theme-divider rounded-xl hover:bg-white/10 hover:text-theme-heading cursor-pointer hover:border-emerald-500/20 overflow-hidden shadow-sm">
-                        <span
-                            class="material-symbols-outlined text-[20px] mr-2 text-emerald-400/80 group-hover:scale-110 transition-transform">photo_camera</span>
-                        <span class="hidden sm:inline">Camera</span>
-                        <input accept="image/*" capture="environment" class="hidden" id="ocrCameraInput" type="file"
-                            onchange="if(this.files[0]) OCR.handleFile(this.files[0])" />
-                    </label>
-                </div>
-                <button
-                    class="text-xs font-medium text-theme-muted hover:text-red-400 transition-colors flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-white/5 tracking-wide"
-                    onclick="clearText()">
-                    <span class="material-symbols-outlined text-[16px]">delete</span>
-                    Clear Canvas
-                </button>
-            </div>
-
-            <!-- OCR image preview (hidden by default) -->
-            <div class="hidden mb-4 flex items-center gap-4 bg-theme-navbar border border-theme-divider rounded-xl p-3 transition-all" id="ocrPreview">
-                <img class="ocr-thumb" id="ocrPreviewImg" src="" alt="Uploaded image preview" />
-                <div class="flex-grow min-w-0">
-                    <p class="text-sm font-medium text-theme-primary truncate" id="ocrPreviewName">image.png</p>
-                    <p class="text-[11px] text-theme-muted flex items-center gap-1">
-                        <span class="material-symbols-outlined text-[14px] text-purple-400">lock</span>
-                        Text area locked — text sourced from image
-                    </p>
-                </div>
-                <button
-                    class="flex-shrink-0 text-theme-muted hover:text-red-400 transition-colors p-1.5 rounded-lg hover:bg-white/5"
-                    onclick="OCR.clearPreview(); clearText();" title="Remove image">
-                    <span class="material-symbols-outlined text-[18px]">close</span>
-                </button>
-            </div>
-
-            <!-- OCR loading status (hidden by default) -->
-            <div class="hidden mb-4 flex items-center gap-3 bg-theme-navbar border border-theme-divider rounded-xl px-4 py-3" id="ocrStatus">
-                <div class="loader ease-linear rounded-full border-2 border-theme-divider border-t-purple-400 h-4 w-4"></div>
-                <span class="text-xs text-purple-300 font-medium tracking-wide animate-pulse">Extracting text from image…</span>
-            </div>
-
-            <div class="relative group">
-                <textarea
-                    class="w-full h-72 input-theme rounded-2xl p-6 text-base leading-relaxed focus:ring-0 transition-all duration-300 resize-y input-glow font-mono md:font-sans shadow-inner"
-                    id="rawText" placeholder="Paste your content here to begin..."></textarea>
-
-                <div
-                    class="mt-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-t border-theme-divider pt-4">
-                    <div class="flex items-center gap-4 text-xs text-theme-muted">
-                        <span class="uppercase tracking-wider font-semibold opacity-60">Supported Formats:</span>
-                        <div class="flex gap-3">
-                            <div class="flex items-center gap-1 hover:text-theme-primary transition-colors cursor-help"
-                                title=".html files">
-                                <span class="material-symbols-outlined text-[16px]">code</span> .HTML
-                            </div>
-                            <div class="flex items-center gap-1 hover:text-theme-primary transition-colors cursor-help"
-                                title=".pdf files">
-                                <span class="material-symbols-outlined text-[16px]">picture_as_pdf</span> .PDF
-                            </div>
-                            <div class="flex items-center gap-1 hover:text-theme-primary transition-colors cursor-help"
-                                title=".docx files">
-                                <span class="material-symbols-outlined text-[16px]">draft</span> .DOCX
-                            </div>
-                            <div class="flex items-center gap-1 hover:text-theme-primary transition-colors cursor-help"
-                                title=".txt files">
-                                <span class="material-symbols-outlined text-[16px]">description</span> .TXT
-                            </div>
-                            <div class="flex items-center gap-1 hover:text-theme-primary transition-colors cursor-help"
-                                title="Image files (OCR)">
-                                <span class="material-symbols-outlined text-[16px]">image</span> .IMG
-                            </div>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-4 text-xs text-theme-muted font-mono" id="wordCountDisplay">
-                        <div
-                            class="flex items-center gap-1.5 bg-theme-navbar px-3 py-1.5 rounded-lg border border-theme-divider shadow-sm">
-                            <span class="material-symbols-outlined text-[16px] text-blue-400">text_fields</span>
-                            <span class="font-semibold text-theme-primary" id="wordCount">0</span>
-                            <span class="opacity-60">words</span>
-                        </div>
-                        <div
-                            class="flex items-center gap-1.5 bg-theme-navbar px-3 py-1.5 rounded-lg border border-theme-divider shadow-sm">
-                            <span class="material-symbols-outlined text-[16px] text-purple-400">data_object</span>
-                            <span class="font-semibold text-theme-primary" id="charCount">0</span>
-                            <span class="opacity-60">chars</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Strength Slider -->
-            <div class="mt-6 bg-theme-navbar border border-theme-divider rounded-xl p-4" id="strengthControl">
-                <div class="flex items-center justify-between mb-3">
-                    <div class="flex items-center gap-2">
-                        <span class="material-symbols-outlined text-purple-400/80 text-[18px]">tune</span>
-                        <span class="text-xs font-semibold text-theme-secondary uppercase tracking-wider">Humanization
-                            Strength</span>
-                    </div>
-                    <span class="text-xs font-bold px-2.5 py-0.5 rounded-full" id="strengthLabel"
-                        style="background: rgba(234, 179, 8, 0.15); color: #facc15;">Medium</span>
-                </div>
-                <input type="range" min="0" max="2" value="1" class="w-full strength-slider" id="strengthSlider"
-                    oninput="updateStrengthLabel(this.value)" />
-                <div class="flex justify-between text-[10px] text-theme-muted mt-1 px-0.5">
-                    <span>Light</span>
-                    <span>Medium</span>
-                    <span>Aggressive</span>
-                </div>
-            </div>
-
-            <div class="mt-10 flex flex-col md:flex-row gap-5 justify-center items-stretch md:items-center">
-                <button
-                    class="group relative flex items-center justify-center gap-4 px-6 py-4 btn-theme-secondary border rounded-xl btn-glow-gold transition-all duration-300 w-full md:w-64"
-                    onclick="processText('clean')">
-                    <div class="bg-amber-500/10 p-2 rounded-lg group-hover:bg-amber-500/20 transition-colors">
-                        <span class="material-symbols-outlined text-amber-400/80 text-xl">cleaning_services</span>
-                    </div>
-                    <div class="flex flex-col items-start text-left">
-                        <span class="text-sm font-semibold text-theme-primary group-hover:text-theme-heading">
-                            Sanitize Only
-                        </span>
-                        <span class="text-[10px] text-theme-muted uppercase tracking-wider font-medium">Remove hidden
-                            chars</span>
-                    </div>
-                </button>
-
-                <button
-                    class="group relative flex items-center justify-center gap-4 px-6 py-4 bg-gradient-to-r from-blue-900/90 to-indigo-900/90 border border-blue-700/40 rounded-xl hover:brightness-110 btn-glow-blue transition-all duration-300 w-full md:w-64 transform hover:-translate-y-0.5 shadow-lg"
-                    onclick="processText('rewrite')">
-                    <div class="bg-blue-400/10 p-2 rounded-lg group-hover:bg-blue-400/20 transition-colors">
-                        <span class="material-symbols-outlined text-blue-300 text-xl">auto_awesome</span>
-                    </div>
-                    <div class="flex flex-col items-start text-left">
-                        <span class="text-sm font-bold text-white">
-                            Clean & Rewrite
-                        </span>
-                        <span class="text-[10px] text-blue-200/60 uppercase tracking-wider font-medium">AI Logic
-                            Enhancement</span>
-                    </div>
-                    <div class="absolute inset-0 rounded-xl ring-1 ring-inset ring-white/10 pointer-events-none"></div>
-                </button>
-            </div>
-
-            <div class="hidden mt-8 text-center" id="loading">
-                <div
-                    class="inline-flex flex-col items-center gap-3 bg-theme-navbar px-8 py-4 rounded-2xl border border-glass-border backdrop-blur-sm shadow-xl">
-                    <div
-                        class="loader ease-linear rounded-full border-2 border-theme-divider border-t-blue-500/30 h-6 w-6">
-                    </div>
-                    <span
-                        class="text-xs text-theme-muted font-medium tracking-widest uppercase animate-pulse">Processing
-                        AI Logic...</span>
-                </div>
-            </div>
-        </main>
-
-        <div class="hidden space-y-6" id="results-panel">
-            <div class="flex justify-center">
-                <div class="hidden bg-slate-900/80 backdrop-blur-md border border-slate-800 rounded-full px-6 py-2 text-sm font-bold shadow-lg"
-                    id="aiScore">
-                    AI Score: <span class="text-blue-400">--/10</span>
-                </div>
-            </div>
-
-            <div class="hidden glass-card rounded-2xl p-5" id="metricsPanel">
-                <div class="flex items-center gap-2 mb-4 border-b border-theme-divider pb-3">
-                    <span class="material-symbols-outlined text-emerald-400 text-sm">monitoring</span>
-                    <h3 class="text-sm font-semibold text-theme-primary uppercase tracking-wider">Rewritten Text Metrics
-                    </h3>
-                </div>
-                <div class="grid grid-cols-2 md:grid-cols-3 gap-3" id="metricsGrid"></div>
-            </div>
-
-            <!-- Per-Paragraph Analysis -->
-            <div class="hidden glass-card rounded-2xl p-5" id="paraAnalysisPanel">
-                <div class="flex items-center gap-2 mb-4 border-b border-theme-divider pb-3">
-                    <span class="material-symbols-outlined text-violet-400 text-sm">format_list_numbered</span>
-                    <h3 class="text-sm font-semibold text-theme-primary uppercase tracking-wider">Per-Paragraph Analysis
-                    </h3>
-                </div>
-                <div class="space-y-2" id="paraAnalysisGrid"></div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <!-- Original / Cleaned Column -->
-                <div class="glass-card rounded-2xl p-5 flex flex-col h-full">
-                    <div class="flex items-center gap-2 mb-4 border-b border-theme-divider pb-3">
-                        <span class="material-symbols-outlined text-theme-muted text-sm">history_edu</span>
-                        <h3 class="text-sm font-semibold text-theme-primary uppercase tracking-wider">Original / Cleaned
-                        </h3>
-                    </div>
-                    <textarea
-                        class="w-full flex-grow bg-transparent border-none text-theme-secondary text-sm font-mono resize-none focus:ring-0 p-0 min-h-[250px]"
-                        id="cleanResult" readonly></textarea>
-                </div>
-
-                <!-- Final Output Column -->
-                <div class="glass-card rounded-2xl p-5 flex flex-col h-full relative overflow-hidden">
-                    <div class="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-indigo-500/5 pointer-events-none">
-                    </div>
-
-                    <!-- Tabs: Text / Diff -->
-                    <div
-                        class="flex items-center justify-between mb-4 border-b border-theme-divider pb-3 relative z-50">
-                        <div class="flex items-center gap-4">
-                            <button class="text-sm font-semibold pb-1 tab-active transition-colors" id="tabText"
-                                onclick="switchTab('text')">
-                                <span
-                                    class="material-symbols-outlined text-[14px] align-middle mr-1">psychology</span>Final
-                                Output
-                            </button>
-                            <button class="text-sm font-semibold pb-1 tab-inactive transition-colors" id="tabDiff"
-                                onclick="switchTab('diff')">
-                                <span class="material-symbols-outlined text-[14px] align-middle mr-1">compare</span>Diff
-                                View
-                            </button>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <button
-                                class="text-xs font-medium text-white flex items-center gap-1 bg-blue-600/80 px-3 py-1.5 rounded-lg hover:bg-blue-500 transition-colors shadow-sm border border-blue-500/30"
-                                onclick="copyResult()" id="copyBtn">
-                                <span class="material-symbols-outlined text-[14px]">content_copy</span> Copy
-                            </button>
-
-                            <!-- Download Dropdown -->
-                            <div class="relative group z-50">
-                                <button
-                                    class="text-xs font-medium text-white flex items-center gap-1 bg-emerald-600/80 px-3 py-1.5 rounded-lg hover:bg-emerald-500 transition-colors shadow-sm border border-emerald-500/30">
-                                    <span class="material-symbols-outlined text-[14px]">download</span> Download
-                                    <span class="material-symbols-outlined text-[14px]">arrow_drop_down</span>
-                                </button>
-                                <!-- Invisible safe hover zone wrapper -->
-                                <div class="hidden group-hover:block absolute right-0 top-full pt-1.5 w-36">
-                                    <div
-                                        class="w-full bg-theme-dropdown border border-theme-divider rounded-lg shadow-xl overflow-hidden animate-fade-in">
-                                        <button
-                                            onclick="Export.downloadTxt(document.getElementById('finalResult').value)"
-                                            class="w-full text-left px-4 py-3 text-xs text-theme-secondary hover:text-theme-heading hover-theme-dropdown flex items-center gap-2 transition-colors">
-                                            <span class="material-symbols-outlined text-[14px]">description</span> .TXT
-                                        </button>
-                                        <button
-                                            onclick="Export.downloadDocx(document.getElementById('finalResult').value)"
-                                            class="w-full text-left px-4 py-3 text-xs text-theme-secondary hover:text-theme-heading hover-theme-dropdown flex items-center gap-2 transition-colors">
-                                            <span class="material-symbols-outlined text-[14px]">article</span> .DOCX
-                                        </button>
-                                        <button
-                                            onclick="Export.downloadPdf(document.getElementById('finalResult').value)"
-                                            class="w-full text-left px-4 py-3 text-xs text-theme-secondary hover:text-theme-heading hover-theme-dropdown flex items-center gap-2 transition-colors">
-                                            <span class="material-symbols-outlined text-[14px]">picture_as_pdf</span>
-                                            .PDF
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <textarea
-                        class="w-full flex-grow bg-transparent border-none text-theme-heading text-sm leading-relaxed resize-none focus:ring-0 p-0 relative z-10 min-h-[250px]"
-                        id="finalResult" readonly></textarea>
-
-                    <div class="hidden diff-view overflow-y-auto relative z-10 min-h-[250px] max-h-[400px]"
-                        id="diffView"></div>
-                </div>
-            </div>
-
-            <div class="glass-card rounded-2xl p-6">
-                <h3
-                    class="text-xs font-semibold text-theme-muted uppercase tracking-wider mb-4 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-sm">terminal</span>
-                    Change Log
-                </h3>
-                <div class="bg-theme-navbar rounded-lg p-4 font-mono text-xs text-theme-secondary max-h-40 overflow-y-auto border border-theme-divider mb-6"
-                    id="changesLog">
-                </div>
-
-                <div class="flex justify-center pt-2">
-                    <button
-                        class="flex items-center gap-2 px-6 py-2.5 rounded-full border border-theme-divider text-theme-primary hover:bg-white/10 hover:text-theme-heading transition-all text-sm font-medium"
-                        onclick="reset()">
-                        <span class="material-symbols-outlined text-[18px]">refresh</span>
-                        Start New Task
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Auth Modal -->
-    <div class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" id="authModal">
-        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm modal-backdrop" onclick="AuthUI.closeModal()"></div>
-        <div class="glass-card rounded-2xl p-8 w-full max-w-sm relative z-10 space-y-5">
-            <div class="flex items-center justify-between">
-                <h2 class="text-lg font-semibold text-theme-heading" id="authModalTitle">Welcome Back</h2>
-                <button class="text-theme-muted hover:text-theme-heading transition-colors"
-                    onclick="AuthUI.closeModal()">
-                    <span class="material-symbols-outlined">close</span>
-                </button>
-            </div>
-
-            <div class="hidden text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2"
-                id="authError"></div>
-
-            <div class="space-y-3">
-                <input
-                    class="w-full input-theme border rounded-xl px-4 py-3 text-sm placeholder-opacity-70 focus:ring-0 focus:border-blue-500/40 transition-colors"
-                    id="authEmail" type="email" placeholder="Email address"
-                    onkeydown="if(event.key==='Enter') AuthUI.handleSubmit()" />
-                <input
-                    class="w-full input-theme border rounded-xl px-4 py-3 text-sm placeholder-opacity-70 focus:ring-0 focus:border-blue-500/40 transition-colors"
-                    id="authPassword" type="password" placeholder="Password"
-                    onkeydown="if(event.key==='Enter') AuthUI.handleSubmit()" />
-            </div>
-
-            <button
-                class="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-semibold rounded-xl hover:brightness-110 transition-all"
-                id="authSubmitBtn" onclick="AuthUI.handleSubmit()">Sign In</button>
-
-            <p class="text-center text-xs text-theme-muted" id="authToggleText">
-                No account? <button class="text-blue-400 hover:text-blue-300 font-medium"
-                    onclick="AuthUI.toggleMode()">Register</button>
-            </p>
-        </div>
-    </div>
-
-    <!-- History Panel -->
-    <div class="fixed top-0 right-0 h-full w-80 z-40 glass-card border-l border-glass-border translate-x-full flex flex-col"
-        id="historyPanel">
-        <div class="flex items-center justify-between p-4 border-b border-theme-divider">
-            <div class="flex items-center gap-2">
-                <span class="material-symbols-outlined text-blue-400/80 text-lg">history</span>
-                <h3 class="text-sm font-semibold text-theme-primary uppercase tracking-wider">History</h3>
-            </div>
-            <button class="text-theme-muted hover:text-theme-heading transition-colors" onclick="History.close()">
-                <span class="material-symbols-outlined text-[20px]">chevron_right</span>
+    <header class="masthead frame">
+        <div class="brand"><span class="brand-scale" aria-hidden="true"></span>AI Sanitizator</div>
+        <nav aria-label="Tools">
+            <button class="btn btn-quiet" id="historyBtn" type="button" onclick="History.toggle()" aria-expanded="false" aria-controls="historyPanel">
+                <svg class="icon" aria-hidden="true"><use href="#i-history" /></svg><span class="nav-label">History</span>
             </button>
+            <button class="btn btn-quiet btn-icon" type="button" onclick="Theme.toggle()" aria-label="Switch between light and dark theme">
+                <svg class="icon when-light" aria-hidden="true"><use href="#i-moon" /></svg><svg class="icon when-dark" aria-hidden="true"><use href="#i-sun" /></svg>
+            </button>
+            <button class="btn btn-quiet" id="authNavBtn" type="button">
+                <svg class="icon" aria-hidden="true"><use href="#i-user" /></svg><span class="nav-label" id="authNavLabel">Sign in</span>
+            </button>
+            <button class="btn btn-quiet btn-icon hidden" id="logoutBtn" type="button" onclick="AuthUI.handleLogout()" aria-label="Sign out">
+                <svg class="icon" aria-hidden="true"><use href="#i-log-out" /></svg>
+            </button>
+        </nav>
+    </header>
+
+    <main class="frame">
+        <!-- Input -->
+        <div id="input-panel">
+            <div class="intro">
+                <h1>See what the machine left in your text</h1>
+                <p>Strip out hidden characters and formatting debris, or go further and have the whole text rewritten and measured.</p>
+            </div>
+
+            <div class="desk" id="desk">
+                <section class="editor sheet" aria-label="Your text">
+                    <div class="hidden ocr-strip" id="ocrPreview">
+                        <img class="ocr-thumb" id="ocrPreviewImg" src="" alt="Uploaded image preview" />
+                        <div>
+                            <p id="ocrPreviewName">image.png</p>
+                            <p>The text below was read from this image. Remove the image to edit it.</p>
+                        </div>
+                        <button class="btn btn-quiet btn-icon" type="button" onclick="OCR.clearPreview(); clearText();" aria-label="Remove image"><svg class="icon" aria-hidden="true"><use href="#i-x" /></svg></button>
+                    </div>
+                    <div class="hidden ocr-strip working" id="ocrStatus" role="status">
+                        <span class="spinner"></span>Reading text from the image…
+                    </div>
+
+                    <label class="sr-only" for="rawText">Text to process</label>
+                    <textarea id="rawText" placeholder="Paste or type a text in English…"></textarea>
+
+                    <div class="editor-foot">
+                        <div class="counts" id="wordCountDisplay">
+                            <span><b id="wordCount">0</b> words</span>
+                            <span><b id="charCount">0</b> characters</span>
+                        </div>
+                        <button class="btn btn-quiet" type="button" onclick="clearText()"><svg class="icon" aria-hidden="true"><use href="#i-eraser" /></svg>Clear</button>
+                    </div>
+                </section>
+
+                <aside class="rail" aria-label="Options">
+                    <section>
+                        <h2>Bring in a text</h2>
+                        <div class="sources">
+                            <label class="btn source"><svg class="icon" aria-hidden="true"><use href="#i-file-text" /></svg>Document
+                                <input accept=".txt,.docx,.pdf,.html" class="sr-only" id="fileInput" type="file" />
+                            </label>
+                            <label class="btn source"><svg class="icon" aria-hidden="true"><use href="#i-image" /></svg>Image
+                                <input accept="image/png,image/jpeg,image/webp" class="sr-only" id="ocrFileInput" type="file" />
+                            </label>
+                            <label class="btn source"><svg class="icon" aria-hidden="true"><use href="#i-camera" /></svg>Camera
+                                <input accept="image/*" capture="environment" class="sr-only" id="ocrCameraInput" type="file"
+                                    onchange="if(this.files[0]) OCR.handleFile(this.files[0])" />
+                            </label>
+                        </div>
+                        <small>Documents can be .txt, .docx, .pdf or .html. You can also paste an image.</small>
+                    </section>
+
+                    <fieldset id="strengthControl">
+                        <legend>Rewrite strength</legend>
+                        <div class="strength">
+                            <label><input class="sr-only" type="radio" name="strength" value="light" />Light</label>
+                            <label><input class="sr-only" type="radio" name="strength" value="medium" checked />Medium</label>
+                            <label><input class="sr-only" type="radio" name="strength" value="aggressive" />Aggressive</label>
+                        </div>
+                    </fieldset>
+
+                    <div class="actions">
+                        <button class="btn btn-main" type="button" onclick="processText('rewrite')">Clean and rewrite</button>
+                        <button class="btn" type="button" onclick="processText('clean')">Sanitize only</button>
+                        <small>Sanitizing keeps your wording. It removes hidden characters, HTML, Markdown and emoji, and masks links, emails and profanity.</small>
+                    </div>
+                    <div class="hidden working" id="loading" role="status"><span class="spinner"></span>Working on your text…</div>
+                </aside>
+            </div>
         </div>
 
-        <div class="flex-1 overflow-y-auto p-4 space-y-2" id="historyList"></div>
+        <!-- Results -->
+        <div class="hidden results" id="results-panel">
+            <div class="results-bar">
+                <button class="btn" type="button" onclick="reset()"><svg class="icon" aria-hidden="true"><use href="#i-arrow-left" /></svg>New text</button>
+                <ol class="hidden stages" id="stages" aria-label="Progress">
+                    <li data-stage="clean">Clean</li>
+                    <li data-stage="analyze">Analyze</li>
+                    <li data-stage="rewrite">Rewrite</li>
+                    <li data-stage="humanize">Humanize</li>
+                    <li data-stage="verify">Verify</li>
+                </ol>
+            </div>
 
-        <div class="p-6 text-center" id="historyEmpty">
-            <span class="material-symbols-outlined text-theme-muted text-3xl mb-2">inbox</span>
-            <p class="text-xs text-theme-secondary">No history yet.</p>
-            <p class="text-xs text-theme-muted mt-1">Process some text to see it here.</p>
+            <div class="pair">
+                <section class="pane sheet" aria-labelledby="sourceTitle">
+                    <div class="pane-head"><h2 id="sourceTitle">Cleaned original</h2></div>
+                    <textarea id="cleanResult" readonly aria-labelledby="sourceTitle"></textarea>
+                </section>
+
+                <section class="pane sheet" aria-label="Result">
+                    <div class="pane-head">
+                        <div class="tabs" role="tablist">
+                            <button class="tab tab-active" id="tabText" type="button" role="tab" aria-selected="true" aria-controls="finalResult" onclick="switchTab('text')">Result</button>
+                            <button class="tab tab-inactive" id="tabDiff" type="button" role="tab" aria-selected="false" aria-controls="diffView" onclick="switchTab('diff')">Differences</button>
+                        </div>
+                        <div class="pane-tools">
+                            <button class="btn" id="copyBtn" type="button" onclick="copyResult()"><svg class="icon" aria-hidden="true"><use href="#i-copy" /></svg>Copy</button>
+                            <details class="menu" id="downloadMenu">
+                                <summary class="btn"><svg class="icon" aria-hidden="true"><use href="#i-download" /></svg>Download</summary>
+                                <div class="menu-list sheet">
+                                    <button type="button" onclick="Export.downloadTxt(document.getElementById('finalResult').value)">Text (.txt)</button>
+                                    <button type="button" onclick="Export.downloadDocx(document.getElementById('finalResult').value)">Word (.docx)</button>
+                                    <button type="button" onclick="Export.downloadPdf(document.getElementById('finalResult').value)">PDF (.pdf)</button>
+                                </div>
+                            </details>
+                        </div>
+                    </div>
+                    <textarea id="finalResult" readonly placeholder="The rewritten text will appear here." aria-label="Result text"></textarea>
+                    <div class="hidden diff-view" id="diffView" tabindex="0"></div>
+                </section>
+            </div>
+
+            <div class="report">
+                <div class="report-col">
+                    <section class="hidden finding sheet" id="aiScore" aria-live="polite"></section>
+                    <section class="finding sheet">
+                        <h2>Changes made</h2>
+                        <ol class="log" id="changesLog"></ol>
+                    </section>
+                </div>
+                <div class="report-col">
+                    <section class="hidden finding sheet" id="metricsPanel">
+                        <h2>Traces in the rewritten text</h2>
+                        <table class="table"><tbody id="metricsGrid"></tbody></table>
+                    </section>
+                    <section class="hidden finding sheet" id="paraAnalysisPanel">
+                        <h2>Paragraph by paragraph</h2>
+                        <table class="table"><tbody id="paraAnalysisGrid"></tbody></table>
+                    </section>
+                </div>
+            </div>
         </div>
+    </main>
+
+    <!-- Sign in / register -->
+    <dialog class="sheet" id="authModal" aria-labelledby="authModalTitle">
+        <div class="dialog-head">
+            <h2 id="authModalTitle">Sign in</h2>
+            <button class="btn btn-quiet btn-icon" type="button" onclick="AuthUI.closeModal()" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x" /></svg></button>
+        </div>
+        <form onsubmit="event.preventDefault(); AuthUI.handleSubmit()" novalidate>
+            <div class="hidden error" id="authError" role="alert"></div>
+            <label class="field">Email<input id="authEmail" type="email" autocomplete="email" /></label>
+            <label class="field">Password<input id="authPassword" type="password" autocomplete="current-password" /></label>
+            <button class="btn btn-main" id="authSubmitBtn" type="submit">Sign in</button>
+        </form>
+        <p id="authToggleText"></p>
+    </dialog>
+
+    <!-- History -->
+    <aside class="drawer sheet" id="historyPanel" aria-labelledby="historyTitle">
+        <div class="drawer-head">
+            <h2 id="historyTitle">History</h2>
+            <button class="btn btn-quiet btn-icon" id="historyClose" type="button" onclick="History.close()" aria-label="Close history"><svg class="icon" aria-hidden="true"><use href="#i-x" /></svg></button>
+        </div>
+        <div id="historyList"></div>
+        <p class="empty" id="historyEmpty">Nothing here yet. Texts you process will be listed so you can reopen them.</p>
+    </aside>
+
+    <div class="hidden notice" id="notice" role="alert">
+        <span id="noticeText"></span>
+        <button class="btn btn-icon" type="button" onclick="hideNotice()" aria-label="Dismiss"><svg class="icon" aria-hidden="true"><use href="#i-x" /></svg></button>
     </div>
 
     <script src="/static/app.js"></script>
-    <script src="/static/theme.js"></script>
     <script src="/static/export.js"></script>
     <script src="/static/auth.js"></script>
     <script src="/static/history.js"></script>
