@@ -146,6 +146,7 @@ button { cursor: pointer; }
 .strength label + label { border-left: 1px solid var(--line); }
 .strength label:hover { background: var(--sheet-2); }
 .strength label:has(:checked) { background: var(--ink); color: var(--sheet); }
+.strength-hint { margin-top: .5rem; color: var(--ink-2); font-size: .95rem; }
 
 .actions { display: grid; gap: .6rem; }
 .actions .btn { min-height: 3.25rem; font-size: 1.125rem; }

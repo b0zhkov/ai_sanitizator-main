@@ -75,10 +75,13 @@ async def rewrite_stream_generator(
                 yield json.dumps({"type": "chunk", "data": chunk}) + "\n"
     except Exception as e:  
         print(f"Rewrite error: {e}")
+        critique_task.cancel()
         yield json.dumps({"type": "error", "data": str(e)}) + "\n"
+        # an error message is not a result: nothing to humanize, measure or save
+        return
     
     print(f"[TIMING] Rewriting (Streaming) took: {time.time() - t2:.2f}s")
-        
+
     # reassemble the full rewritten text from streamed chunks
     raw_rewritten_text = "".join(rewritten_chunks_gen)
 

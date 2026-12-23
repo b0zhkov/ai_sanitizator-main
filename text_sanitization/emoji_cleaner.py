@@ -1,26 +1,23 @@
 """
 Emoji Cleaner module.
 
-This module provides functionality to remove emojis from text.
-It uses a comprehensive regex pattern to match unicode emoji characters.
+This module removes emojis and decorative symbols from text.
+It relies on the Unicode emoji properties instead of hand-written ranges: the old ranges
+also covered the fraction slash, brackets used in mathematics and rare Chinese characters.
 """
-import re
+import regex
 
-_EMOJI_REGEX = re.compile(
-    r'[\U00010000-\U0010ffff]'
-    r'|[\u2600-\u27BF]'
-    r'|[\u2300-\u23FF]'
-    r'|[\u2B50-\u2B55]'
-    r'|[\u203C-\u2049]'
-    r'|[\u3030-\u303D]'
-    r'|[\u3297-\u3299]'
-    r'|[\u200D]'
-    , flags=re.UNICODE
+_EMOJI = regex.compile(
+    r'[\p{Extended_Pictographic}--[©®™‼⁉ℹ↔-↙↩↪]]'
+    r'|[\u2600-\u2767\u2794-\u27BF]'           # symbols and dingbats, without numbered circles
+    r'|[\U0001F1E6-\U0001F1FF\U0001F3FB-\U0001F3FF]'  # flag letters and skin tones
+    r'|\u20E3',
+    flags=regex.VERSION1,
 )
 
+
 def remove_emojis(text: str) -> str:
-    
     if not text:
         return ""
-        
-    return _EMOJI_REGEX.sub('', text)
+
+    return _EMOJI.sub('', text)

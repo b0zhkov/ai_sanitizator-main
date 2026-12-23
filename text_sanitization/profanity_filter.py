@@ -15,6 +15,11 @@ _PROFANITY_REGEX = re.compile(
     flags=re.IGNORECASE
 )
 
+# words that are also names or ordinary English: "Moby Dick", "cock-fighting", "Dick said"
+_ALSO_A_NAME = {"dick"}
+_ORDINARY_COMPOUND = re.compile(r'-(?:fight|crow|pheasant)', re.IGNORECASE)
+
+
 def redact_profanity(text: str) -> str:
 
     if not text:
@@ -22,6 +27,10 @@ def redact_profanity(text: str) -> str:
         
     def replace(match):
         word = match.group(0)
+        if word.lower() in _ALSO_A_NAME and word.istitle():
+            return word
+        if word.lower() == "cock" and _ORDINARY_COMPOUND.match(text, match.end()):
+            return word
         return "*" * len(word)
         
     return _PROFANITY_REGEX.sub(replace, text)

@@ -1,16 +1,17 @@
 """
-This file is responsible for injecting imperfections into the text.
-That is important because the LLM always tries to make the text sound too perfect and textbook-like.
-But this gets flagged by the detectors.
+This file is responsible for injecting imperfections into the text:
+occasional typos from `typos.csv` and "&" in place of "and".
 
-This script injects occasional typos from `typos.csv` as well as typographical quirks
-like double spaces after periods or substituting 'and' with '&'.
+They run only at the "aggressive" strength, because they trade quality for a small gain.
+In our ablation (docs/obosnovka-na-popravkite.md) they lower the scores of older detectors,
+while in RAID (Dugan et al. 2024) misspelling barely moves the strongest ones.
+Double spaces after a full stop used to be here too. They made no reliable difference to
+any of the detectors we measured, so they are gone.
 """
 import os
 import csv
 import re
 import random
-from typing import List, Tuple
 
 import _paths  # noqa: E402 — centralised path setup
 
@@ -48,10 +49,6 @@ def _load_typos_csv():
 _TYPO_RATE = 0.05              # rare typos, just enough to be believable
 _CONTRACTION_TYPO_RATE = 0.15  # contraction errors are more common in real typing
 _AMPERSAND_RATE = 0.25         # "and" → "&" swap
-_DOUBLE_SPACE_RATE = 0.40      # old-school double space after sentence endings
-
-def _cleanup_spaces(text: str) -> str:
-    return re.sub(r'[ \t]+', ' ', text)
 
 
 def _fuzz_spelling(text: str) -> str:
@@ -81,22 +78,11 @@ def _fuzz_spelling(text: str) -> str:
     return "".join(result)
 
 
-def _inject_typographical_quirks(text: str) -> str:
-    # Ampersand swaps
-    words = text.split(' ')
-    result = []
-    for w in words:
-        if w.lower() == "and" and random.random() < _AMPERSAND_RATE:
-            result.append("&")
-        else:
-            result.append(w)
-    text = ' '.join(result)
-
-    # add double space after sentence-ending punctuation before a capital letter
-    if random.random() < _DOUBLE_SPACE_RATE:
-        text = re.sub(r'([.!?])\s+(?=[A-Z])', r'\1  ', text)
-        
-    return text
+def _swap_ampersands(text: str) -> str:
+    return ' '.join(
+        '&' if word.lower() == "and" and random.random() < _AMPERSAND_RATE else word
+        for word in text.split(' ')
+    )
 
 
 def inject_imperfections(text: str) -> str:
@@ -106,6 +92,4 @@ def inject_imperfections(text: str) -> str:
     _load_typos_csv()
     
     text = _fuzz_spelling(text)
-    text = _inject_typographical_quirks(text)
-    
-    return text
+    return _swap_ampersands(text)

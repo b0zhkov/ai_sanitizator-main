@@ -265,38 +265,32 @@ function showResults(data, action) {
 /* ---------- report ---------- */
 
 // The backend describes regex replacements by their pattern; these are the readable names.
-const PATTERN_NAMES = {
-    '[\\u200B-\\u200D\\uFEFF\\u00A0]': 'Removed zero-width characters',
-    '[\\u202A-\\u202E]': 'Removed text-direction marks',
-    'style=["\\\'][^"\\\']*["\\\']': 'Removed inline styles',
-    '\\*': 'Removed asterisks',
-    '\\s+$': 'Trimmed trailing whitespace',
-    '^\\s*#+\\s*': 'Removed heading marks',
-    '\u201c': 'Straightened opening double quotes',
-    '\u201d': 'Straightened closing double quotes',
-    '\u2018': 'Straightened opening single quotes',
-    '\u2019': 'Straightened apostrophes',
-    '\u2013': 'Replaced en dashes with hyphens',
-    '\u2014': 'Replaced em dashes with hyphens',
-    '\u2026': 'Replaced ellipsis characters',
-};
-
+// The server names each step; these are the ones that read better in other words.
 const STEP_NAMES = {
     'Stripped HTML Tags': 'Stripped HTML tags',
     'Stripped Markdown Syntax': 'Stripped Markdown',
-    'Applied NFKC Unicode Normalization': 'Normalized Unicode characters',
     'Fixed Text Encoding': 'Repaired text encoding',
+    'Removed Hidden Characters': 'Removed hidden characters',
+    'Normalized Letters and Spaces': 'Replaced styled letters and unusual spaces',
+    'Restored Lookalike Letters': 'Replaced lookalike letters from another alphabet',
+    'Removed Inline Styles': 'Removed inline styles',
+    'Trimmed Trailing Whitespace': 'Trimmed trailing whitespace',
     'Redacted PII (Emails, URLs, IPs)': 'Masked emails, links or IP addresses',
     'Removed Emojis': 'Removed emoji',
     'Redacted Profanity': 'Masked profanity',
+    'Replaced Em Dashes': 'Replaced em dashes with hyphens',
+    'Replaced En Dashes': 'Replaced en dashes with hyphens',
+    'Straightened Double Quotes': 'Straightened double quotes',
+    'Straightened Apostrophes': 'Straightened apostrophes',
+    'Replaced Ellipsis Characters': 'Replaced ellipsis characters',
+    'Replaced Fraction Slashes': 'Replaced fraction slashes',
     'Collapsed Excessive Whitespace': 'Collapsed extra whitespace',
     'Applied AI Rewriting (Clean + Rewrite)': 'Rewrote the text',
 };
 
 function describeChange(description) {
-    const match = /^Replaced '([\s\S]*)' with '[\s\S]*' \((\d+) occurrences\)$/.exec(description);
-    if (!match) return { label: STEP_NAMES[description.trim()] || description.trim(), count: null };
-    return { label: PATTERN_NAMES[match[1]] || `Replaced ${match[1]}`, count: Number(match[2]) };
+    const match = /^(.*?)(?: \((\d+) occurrences\))?$/.exec(description.trim());
+    return { label: STEP_NAMES[match[1]] || match[1], count: match[2] ? Number(match[2]) : null };
 }
 
 function renderChanges(changes) {

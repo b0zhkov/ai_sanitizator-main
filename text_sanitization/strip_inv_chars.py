@@ -1,34 +1,67 @@
 """
 The strip invisible characters file's main purpose is to sanitize the text by:
-1. removing hidden characters,
-2. removing tracking artifacts,
-3. removing formatting debris that do not contribute to the content.
+1. removing characters that take part in the text but are never drawn,
+2. turning exotic spaces and styled letters into the plain characters they imitate,
+3. repairing text that was decoded with the wrong encoding.
 
-It achieves this by:
-1. defining regex patterns for invisible characters, tracking artifacts, and inline styles.
-2. applying Unicode normalization (NFKC) to ensure character consistency.
-3. attempting to fix common encoding issues using fallback encodings.
+Why this matters for detection: detectors read tokens, not glyphs, so a single
+invisible character changes their input while the reader sees nothing
+(Boucher et al. 2022, "Bad Characters"). In the RAID benchmark (Dugan et al. 2024)
+zero-width spaces push some detectors to flag everything and others to flag nothing.
+Any score computed before this step is therefore unreliable.
 
-The end goal is to produce a clean text stream free of invisible noise and formatting artifacts.
+Why not NFKC: it also rewrites characters that carry meaning ("½" becomes "1/2" with a
+special slash, "10²" becomes "102"). Unicode's own report on normalization, UAX #15, warns
+against applying it blindly to arbitrary text, so only the safe ranges are converted here.
 """
 import re
 import unicodedata
 
-INVISIBLE_CHARS = re.compile(r'[\u200B-\u200D\uFEFF\u00A0]')
-TRACKING_ARTIFACTS = re.compile(r'[\u202A-\u202E]')
-INLINE_STYLES = re.compile(r'style=["\'][^"\']*["\']')
-ASTERISKS = re.compile(r'\*')
-TRAILING_WHITESPACE = re.compile(r'\s+$')
-MARKDOWN_HEADINGS = re.compile(r'^\s*#+\s*')
+# Scripts whose spelling needs joiners (ZWJ / ZWNJ): Hebrew to Arabic, and the Indic block
+_NEEDS_JOINERS = r'\u0590-\u08FF\u0900-\u0DFF\uFB1D-\uFDFF\uFE70-\uFEFC'
+_IDEOGRAPHS = r'\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\U00020000-\U0003FFFF'
 
+_HIDDEN = re.compile(
+    rf'(?<![{_NEEDS_JOINERS}])[\u200C\u200D]'      # joiners outside those scripts
+    rf'|(?<![{_IDEOGRAPHS}])[\uFE00-\uFE0F\U000E0100-\U000E01EF]'  # variation selectors
+    r'|[\u00AD\u034F\u180B-\u180E\u200B\u2060-\u2064\u206A-\u206F\uFEFF]'
+    r'|[\u202A-\u202E\u2066-\u2069]'               # direction embeddings, overrides, isolates
+    r'|[\u2800\u3164\uFFA0\uFFF9-\uFFFB]'          # blanks that pose as letters
+    r'|[\U000E0000-\U000E007F]'                    # tag characters
+    r'|[\x00-\x08\x0E-\x1B\x7F-\x84\x86-\x9F]'     # control codes that are not whitespace
+)
+# left/right marks are legitimate next to right-to-left text and a trace anywhere else
+_DIRECTION_MARKS = re.compile(r'[\u200E\u200F\u061C]')
+_RIGHT_TO_LEFT = re.compile(r'[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]')
+
+_EXOTIC_SPACES = re.compile(r'[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]')
+# ligatures, fullwidth ASCII and "mathematical" letters used as fake bold or italics
+_STYLED_LETTERS = re.compile(r'[\uFB00-\uFB06\uFF01-\uFF5E\U0001D400-\U0001D7FF]')
+
+TRAILING_WHITESPACE = re.compile(r'(?<!\s)\s+$')
+INLINE_STYLES = re.compile(r'style=["\'][^"\']*["\']')
+
+# (name shown in the change log, pattern, replacement)
 PATTERNS = [
-    (INVISIBLE_CHARS, ''),
-    (TRACKING_ARTIFACTS, ''),
-    (INLINE_STYLES, ''),
-    (ASTERISKS, ''),
-    (TRAILING_WHITESPACE, ''),
-    (MARKDOWN_HEADINGS, '')
+    ("Removed Inline Styles", INLINE_STYLES, ''),
+    ("Trimmed Trailing Whitespace", TRAILING_WHITESPACE, ''),
 ]
+
+
+def strip_hidden_chars(text: str) -> tuple[str, int]:
+    """Return the text without undrawn characters and how many were removed."""
+    text, count = _HIDDEN.subn('', text)
+    if not _RIGHT_TO_LEFT.search(text):
+        text, marks = _DIRECTION_MARKS.subn('', text)
+        count += marks
+    return text, count
+
+
+def normalize_letters(text: str) -> str:
+    """Plain spaces and plain letters, leaving fractions, powers and symbols alone."""
+    text = unicodedata.normalize('NFC', text)
+    text = _EXOTIC_SPACES.sub(' ', text)
+    return _STYLED_LETTERS.sub(lambda m: unicodedata.normalize('NFKC', m.group()), text)
 
 
 def validate_and_fix_encoding(text: str) -> str:
@@ -43,5 +76,5 @@ def validate_and_fix_encoding(text: str) -> str:
                 return fixed
         except (UnicodeEncodeError, UnicodeDecodeError):
             continue
-            
+
     return text

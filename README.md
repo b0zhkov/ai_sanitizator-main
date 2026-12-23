@@ -59,8 +59,11 @@ With a few seconds of waiting the text is ready to be downloaded or copied.
 5. **Configuration**
    Create a `.env` file in the project root with your credentials:
    ```env
-   OPENAI_API_KEY=your_openai_key_here
-   DATABASE_URL=sqlite:///./sanitizator.db
+   CF_ACCOUNT_ID=your_cloudflare_account_id
+   CF_AI_API_KEY=your_cloudflare_workers_ai_token
+   AUTH_SECRET=a_long_random_string
+   # only for reading text from images
+   GOOGLE_APPLICATION_CREDENTIALS_JSON_B64=base64_of_the_service_account_json
    ```
 
 ### Running the Application
@@ -73,9 +76,18 @@ With a few seconds of waiting the text is ready to be downloaded or copied.
 2. **Access the Web Interface**
    Open your browser and navigate to: `http://127.0.0.1:8000`
 
+### Running the Tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest tests
+```
+
+The tests do not call the language model and need no keys.
+
 ## ❓ Troubleshooting
 
-*   **Missing API Key:** Ensure your `.env` file exists and contains a valid `OPENAI_API_KEY`.
+*   **Missing API Key:** Ensure your `.env` file exists and contains valid `CF_ACCOUNT_ID` and `CF_AI_API_KEY` values.
 *   **Model Load Error:** Run `python -m spacy download en_core_web_sm` to install the required English NLP model.
 *   **Port in Use:** If port 8000 is taken, start the server on a different port:
     ```bash
