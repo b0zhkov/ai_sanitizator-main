@@ -42,8 +42,8 @@ function setStage(current) {
     });
 }
 
-function getStrength() {
-    return document.querySelector('input[name="strength"]:checked').value;
+function getChoice(name) {
+    return document.querySelector(`input[name="${name}"]:checked`).value;
 }
 
 const fileInput = document.getElementById('fileInput');
@@ -98,7 +98,8 @@ async function processText(action) {
     const formData = new FormData();
     formData.append('action', action);
     formData.append('text', text);
-    formData.append('strength', getStrength());
+    formData.append('strength', getChoice('strength'));
+    formData.append('facts', getChoice('facts'));
 
     try {
         const response = await fetch('/api/process', {
@@ -180,6 +181,7 @@ function prepareRewriteView() {
     show('stages', true);
     show('aiScore', false);
     show('metricsPanel', false);
+    show('factsPanel', false);
     show('paraAnalysisPanel', false);
     switchTab('text');
     setStage('clean');
@@ -241,6 +243,7 @@ function showResults(data, action) {
         );
         show('aiScore', true);
 
+        renderFacts(data.facts);
         if (data.rewritten_metrics) {
             renderMetrics(data.rewritten_metrics);
             renderParaAnalysis(data.rewritten_text, data.rewritten_metrics);
@@ -254,6 +257,7 @@ function showResults(data, action) {
         show('stages', false);
         show('aiScore', false);
         show('metricsPanel', false);
+        show('factsPanel', false);
         show('paraAnalysisPanel', false);
         buildDiffView(_originalText, data.clean_text, 'Original', 'Sanitized');
         window.scrollTo(0, 0);
@@ -264,7 +268,6 @@ function showResults(data, action) {
 
 /* ---------- report ---------- */
 
-// The backend describes regex replacements by their pattern; these are the readable names.
 // The server names each step; these are the ones that read better in other words.
 const STEP_NAMES = {
     'Stripped HTML Tags': 'Stripped HTML tags',
@@ -344,6 +347,27 @@ function renderScore(score, critique) {
         issues.forEach(issue => list.appendChild(el('li', '', typeof issue === 'string' ? issue : JSON.stringify(issue))));
         panel.appendChild(list);
     }
+}
+
+function renderFacts(report) {
+    const panel = document.getElementById('factsPanel');
+    show('factsPanel', Boolean(report));
+    if (!report) return;
+
+    const { total, kept, missing, added } = report;
+    panel.replaceChildren(
+        el('h2', '', 'Facts after the rewrite'),
+        el('p', 'note', total === 0
+            ? 'The original has no numbers, names or long quotations to compare.'
+            : `${kept} of ${total} numbers, names and quotations are still there.`)
+    );
+
+    [['Lost', missing], ['Not in the original', added]].forEach(([title, facts]) => {
+        if (facts.length === 0) return;
+        const list = el('ul', 'plain');
+        facts.forEach(fact => list.appendChild(el('li', '', fact.text)));
+        panel.append(el('h3', '', title), list);
+    });
 }
 
 function renderMetrics(metrics) {

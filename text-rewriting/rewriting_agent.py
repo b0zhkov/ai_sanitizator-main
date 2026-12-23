@@ -25,10 +25,13 @@ import re
 import _paths  # noqa: E402 — centralised path setup
 
 import llm_info
-from prompts import rewriting_prompt
+from fact_guard import compare_facts, extract_facts
+from output_cleaner import strip_commentary
+from prompts import REWRITING_PROMPTS
 
 MAX_ATTEMPTS = 3
 RETRY_DELAY_SECONDS = 1
+NO_ANSWER = "The language model did not return a text. Please try again later."
 
 
 class RewriteError(Exception):
@@ -39,14 +42,20 @@ class RewritingAgent:
 
     def __init__(self):
         self.llm = llm_info.llm
-        self.chain = rewriting_prompt | self.llm
+        self.chains = {name: prompt | self.llm for name, prompt in REWRITING_PROMPTS.items()}
 
-    async def stream_rewrite(self, text: str, analysis: dict):
+    async def stream_rewrite(self, text: str, analysis: dict, facts: str = "free"):
+        """`facts` chooses the rules: "free" may drop them, "exact" has to keep them (see prompts.py)."""
+        inputs = {"text": text, "analysis": json.dumps(analysis, indent=2)}
+        if facts == "exact":
+            yield await self._rewrite_exactly(text, inputs)
+            return
+
         # LangChain's with_retry() does not cover astream(), so the attempts are counted here
         for attempt in range(1, MAX_ATTEMPTS + 1):
             has_yielded_content = False
             try:
-                async for chunk in self._stream_once(text, analysis):
+                async for chunk in self._stream_once(self.chains[facts], inputs):
                     has_yielded_content = True
                     yield chunk
             except Exception as e:
@@ -59,20 +68,50 @@ class RewritingAgent:
             if attempt < MAX_ATTEMPTS:
                 await asyncio.sleep(RETRY_DELAY_SECONDS * attempt)
 
-        raise RewriteError("The language model did not return a text. Please try again later.")
+        raise RewriteError(NO_ANSWER)
 
-    async def _stream_once(self, text: str, analysis: dict):
+    async def _rewrite_exactly(self, text: str, inputs: dict) -> str:
+        """
+        Write, compare the facts, and write again while some are missing. The most faithful attempt wins.
+
+        The prompt alone is not enough. In our test (docs/obosnovka-na-popravkite.md) it kept 85% of the
+        facts, and 96% together with this check, at an average cost of 1.6 attempts. The price is that
+        the text cannot be shown while it is being written, because it may still be replaced.
+        """
+        found = await asyncio.to_thread(extract_facts, text)
+        inputs = {**inputs, "facts": "\n".join(f"- {fact.text}" for fact in found) or "- (none)"}
+
+        best, best_loss = None, None
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            try:
+                answer = "".join([chunk async for chunk in self._stream_once(self.chains["exact"], inputs)])
+            except Exception as e:
+                print(f"Rewriting error (attempt {attempt}): {e}")
+                traceback.print_exc()
+                answer = ""
+
+            rewrite = strip_commentary(answer)
+            if rewrite:
+                report = await asyncio.to_thread(compare_facts, text, rewrite)
+                loss = (len(report["missing"]), len(report["added"]))
+                if best is None or loss < best_loss:
+                    best, best_loss = rewrite, loss
+                if not report["missing"]:
+                    break
+            elif attempt < MAX_ATTEMPTS:
+                await asyncio.sleep(RETRY_DELAY_SECONDS * attempt)
+
+        if best is None:
+            raise RewriteError(NO_ANSWER)
+        return best
+
+    async def _stream_once(self, chain, inputs: dict):
         buffer = ""
         found_start_tag = False
         start_tag = "<final_text>"
         end_tag = "</final_text>"
         
-        analysis_str = json.dumps(analysis, indent=2)
-        
-        async for chunk in self.chain.astream({
-            "text": text,
-            "analysis": analysis_str
-        }):
+        async for chunk in chain.astream(inputs):
             if chunk is not None and chunk.content is not None:
                 if isinstance(chunk.content, str) and chunk.content:
                     

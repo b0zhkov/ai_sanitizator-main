@@ -7,6 +7,8 @@ try:
     import llm_validator
     from rewriting_agent import rewriting_agent
     from post_humanizer import humanize
+    from fact_guard import compare_facts
+    from output_cleaner import strip_commentary
 except ImportError:
     # safe to skip here — main.py sets up sys.path before these run
     pass
@@ -21,7 +23,8 @@ async def rewrite_stream_generator(
     user,
     changes_list: list,
     t0: float, 
-    strength: str = "medium"
+    strength: str = "medium",
+    facts: str = "free",
 ):
     """
     Generator that handles the entire rewrite pipeline:
@@ -69,7 +72,7 @@ async def rewrite_stream_generator(
     rewritten_chunks_gen = []
     t2 = time.time()
     try:
-        async for chunk in rewriting_agent.stream_rewrite(clean_text_val, analysis_for_rewrite):
+        async for chunk in rewriting_agent.stream_rewrite(clean_text_val, analysis_for_rewrite, facts):
             if chunk and isinstance(chunk, str):
                 rewritten_chunks_gen.append(chunk)
                 yield json.dumps({"type": "chunk", "data": chunk}) + "\n"
@@ -83,7 +86,8 @@ async def rewrite_stream_generator(
     print(f"[TIMING] Rewriting (Streaming) took: {time.time() - t2:.2f}s")
 
     # reassemble the full rewritten text from streamed chunks
-    raw_rewritten_text = "".join(rewritten_chunks_gen)
+    # and drop any comment by the model, which by now has only been shown while streaming
+    raw_rewritten_text = strip_commentary("".join(rewritten_chunks_gen))
 
     yield json.dumps({
         "type": "stage",
@@ -107,6 +111,13 @@ async def rewrite_stream_generator(
     )
     print(f"[TIMING] Verification (Metrics) took: {time.time() - t4:.2f}s")
 
+    # a report for the user; without it the rewrite is still a result
+    try:
+        fact_report = await asyncio.to_thread(compare_facts, clean_text_val, rewritten_text_final)
+    except Exception as e:
+        print(f"Fact check error: {e}")
+        fact_report = None
+
     # append the rewrite itself as the final entry in the changes log
     final_changes = list(changes_list)
     final_changes.append({
@@ -129,7 +140,8 @@ async def rewrite_stream_generator(
             "clean_text": clean_text_val,
             "rewritten_text": rewritten_text_final,
             "changes": final_changes,
-            "rewritten_metrics": rewritten_analysis.get("statistical_metrics", {})
+            "rewritten_metrics": rewritten_analysis.get("statistical_metrics", {}),
+            "facts": fact_report
         }
     }) + "\n"
 

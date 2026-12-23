@@ -111,6 +111,15 @@
                         <p class="strength-hint">Light keeps the wording of the rewrite. Medium adds contractions. Aggressive also adds a few typos and “&amp;”.</p>
                     </fieldset>
 
+                    <fieldset id="factsControl">
+                        <legend>Numbers, names and sources</legend>
+                        <div class="strength two-way">
+                            <label><input class="sr-only" type="radio" name="facts" value="free" checked />Can be dropped</label>
+                            <label><input class="sr-only" type="radio" name="facts" value="exact" />Keep all</label>
+                        </div>
+                        <p class="strength-hint">Keep all checks the result and tries again if a fact is missing. It takes longer, and detectors may recognize the text more easily.</p>
+                    </fieldset>
+
                     <div class="actions">
                         <button class="btn btn-main" type="button" onclick="processText('rewrite')">Clean and rewrite</button>
                         <button class="btn" type="button" onclick="processText('clean')">Sanitize only</button>
@@ -172,6 +181,7 @@
                     </section>
                 </div>
                 <div class="report-col">
+                    <section class="hidden finding sheet" id="factsPanel"></section>
                     <section class="hidden finding sheet" id="metricsPanel">
                         <h2>Traces in the rewritten text</h2>
                         <table class="table"><tbody id="metricsGrid"></tbody></table>

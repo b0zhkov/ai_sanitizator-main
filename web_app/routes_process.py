@@ -5,6 +5,7 @@ import shutil
 import tempfile
 import time
 import traceback
+from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -26,6 +27,7 @@ async def process_text(
     action: str = Form(...),
     text: str = Form(..., min_length=1),
     strength: str = Form("medium"),
+    facts: Literal["free", "exact"] = Form("free"),
     db: Session = Depends(get_db),
 ):
     try:
@@ -76,7 +78,7 @@ async def process_text(
 
             # SSE-style streaming — chunks arrive as newline-delimited JSON
             return StreamingResponse(
-                rewrite_stream_generator(text, clean_text_val, request, db, user, changes_list, t0, strength),
+                rewrite_stream_generator(text, clean_text_val, request, db, user, changes_list, t0, strength, facts),
                 media_type="application/x-ndjson"
             )
             

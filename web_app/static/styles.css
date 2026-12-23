@@ -141,6 +141,7 @@ button { cursor: pointer; }
 .source:focus-within { outline: 3px solid var(--action); outline-offset: 2px; }
 
 .strength { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--control-line); border-radius: var(--radius); background: var(--sheet); overflow: hidden; }
+.strength.two-way { grid-template-columns: repeat(2, 1fr); }
 .strength:focus-within { outline: 3px solid var(--action); outline-offset: 2px; }
 .strength label { display: grid; place-items: center; min-height: 2.6rem; font-weight: 600; cursor: pointer; }
 .strength label + label { border-left: 1px solid var(--line); }
