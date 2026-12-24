@@ -94,6 +94,14 @@ def test_trace_is_removed(text, expected):
     assert clean(text) == expected
 
 
+@pytest.mark.parametrize("text", ["The river rose.", "Реката придойде."])
+def test_c2pa_manifest_in_the_text_is_removed(text):
+    """C2PA hides a signed record of origin after U+FEFF, one variation selector per byte."""
+    manifest = b"C2PATXT\0" + bytes(range(256))
+    hidden = "\ufeff" + "".join(chr(0xFE00 + b if b < 16 else 0xE0100 + b - 16) for b in manifest)
+    assert clean(text + hidden) == text
+
+
 def test_cleaning_twice_changes_nothing_more():
     text = "## A\n\n**b** \u200b c—d <p>e</p> ½ \u0430pple 🚀"
     once = clean(text)
