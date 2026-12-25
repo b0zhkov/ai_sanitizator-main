@@ -136,6 +136,6 @@ SHORT_PROMPTS = {
 # the same, plus how to write
 STYLE = {
     "bg": "Пиши като репортер в местен вестник: живо, с обикновени думи, направо по същество. Свързвай изреченията, не ги накъсвай. Без общи приказки, без оценки и без заключение накрая.",
-    "en": "Write like a person telling it to a friend: plain, exact words, straight to the point. Mix very short sentences with long ones. No general remarks, no praise, no conclusion at the end.",
+    "en": "Keep the tone and the audience of the text. Use plain, exact words and get straight to the point. Mix very short sentences with long ones. No general remarks, no praise, no conclusion at the end.",
 }
 STYLED_PROMPTS = {language: prompt.replace("\n\n{text}", f"\n\n{STYLE[language]}\n\n{{text}}") for language, prompt in SHORT_PROMPTS.items()}
