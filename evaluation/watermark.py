@@ -143,11 +143,13 @@ def with_the_app(args, ask, report, start):
     import guided_rewriter
     import local_model
     from output_cleaner import strip_commentary
+    from segmenter import join_text
 
     async def rewrite(text, versions):
         async with httpx.AsyncClient() as client:
             if versions > 1:
-                return (await guided_rewriter.rewrite_part(client, text, versions=versions, attempts=1)).text
+                return join_text([(await guided_rewriter.rewrite_part(client, part, versions=versions, attempts=1)).text
+                                  for part in guided_rewriter.parts_of(text)])
             return strip_commentary(await local_model.ask(client, local_model.conversation(guided_rewriter.request(text))))
 
     path = args.texts or args.out

@@ -68,17 +68,25 @@ With a few seconds of waiting the text is ready to be downloaded or copied.
 
 ### Rewriting on Your Own Computer (optional)
 
-Works in English and Bulgarian, without an internet connection or a graphics card. It needs about 5 GB of free memory.
+Works in English and Bulgarian, without an internet connection or a graphics card. It needs about 8 GB of free memory for one model.
 
-1. Get [llama.cpp](https://github.com/ggml-org/llama.cpp) and two models in the GGUF format: Gemma 4 E2B (Q4_K_M) writes, Qwen3 0.6B (Q8_0) is used by one of the detectors.
+1. Get [llama.cpp](https://github.com/ggml-org/llama.cpp) and the models in the GGUF format:
+   - for English: Gemma 4 E2B (Q4_K_M)
+   - for Bulgarian: [BgGPT 3 4B](https://huggingface.co/INSAIT-Institute/BgGPT-Gemma-3-4B-IT-GGUF) (Q4_K_M)
+   - for one of the detectors: Qwen3 0.6B (Q8_0)
 2. `pip install llama-cpp-python`
 3. Start the model that writes:
    ```bash
-   llama-server -m gemma-4-E2B-it-Q4_K_M.gguf --port 8080 -np 4 -c 12288 --swa-full
+   llama-server -m gemma-4-E2B-it-Q4_K_M.gguf --port 8080 -np 4 -c 12288 --swa-full --cache-ram 0
    ```
+   For Bulgarian start a second one with BgGPT on `--port 8081`. Both together need about 12 GB, one of them about 7 GB.
+
+   `--cache-ram 0` keeps the server from collecting old requests in memory, up to 10 GB in our test.
 4. Add to `.env`:
    ```env
    LLM_BASE_URL=http://127.0.0.1:8080/v1
+   # only if a second server with BgGPT runs next to it; otherwise one model does both languages
+   LLM_BASE_URL_BG=http://127.0.0.1:8081/v1
    DETECTOR_MODEL=/path/to/Qwen3-0.6B-Q8_0.gguf
    ```
 

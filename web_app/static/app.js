@@ -412,7 +412,12 @@ function renderDetectors(result, parts) {
     if (parts.length > 1) {
         panel.append(el('h3', '', 'Part by part'), table('Part', parts.map(p => row(`${p.number}, ${p.words} words`, p.before.both, p.after.both))));
     }
-    if (result) panel.append(el('p', 'note', 'Other detectors, such as the paid ones, can decide differently.'));
+    if (result) {
+        panel.append(
+            el('p', 'note', 'Other detectors, such as the paid ones, can decide differently.'),
+            el('p', 'note', 'The text is still written by a language model. If your school, employer or publisher asks, say so.')
+        );
+    }
 }
 
 function renderFacts(report) {

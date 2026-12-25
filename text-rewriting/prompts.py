@@ -125,7 +125,7 @@ REWRITING_PROMPTS = {name: _build_prompt(rules) for name, rules in FACT_RULES.it
 
 
 SHORT_PROMPTS = {
-    "bg": """Пренапиши текста по-долу на български със свои думи. Запази всички факти, имена, числа и цитати и приблизително същата дължина. Промени реда на мислите във всеки абзац и строежа на изреченията. Не повтаряй поредици от четири или повече думи от текста, освен имена, числа и цитати. Не добавяй нищо, което го няма в текста. Отговори само с пренаписания текст.
+    "bg": """Пренапиши текста по-долу на български със свои думи. Запази всички факти, подробности, имена, числа и цитати. Новият текст трябва да е около {words} думи, колкото е и този. Промени реда на мислите във всеки абзац и строежа на изреченията. Не повтаряй поредици от четири или повече думи от текста, освен имена, числа и цитати. Не добавяй нищо, което го няма в текста. Отговори само с пренаписания текст.
 
 {text}""",
     "en": """Rewrite the text below in English in your own words. Keep every fact, name, number and quotation and about the same length. Change the order of ideas inside each paragraph and the way sentences are built. Do not repeat sequences of four or more words from the text, except names, numbers and quotations. Add nothing that is not in the text. Answer only with the rewritten text.

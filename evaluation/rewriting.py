@@ -28,6 +28,7 @@ from detection.reader import Reader, binoculars  # noqa: E402
 from fact_guard import compare_facts  # noqa: E402
 from output_cleaner import strip_commentary  # noqa: E402
 from prompts import REWRITING_PROMPTS, SHORT_PROMPTS, STYLED_PROMPTS  # noqa: E402
+from segmenter import MAX_WORDS, join_text, split_text  # noqa: E402
 from selector import choose, copied_share, examine  # noqa: E402
 
 KINDS = {"bg": ("news",), "en": ("arxiv", "reddit", "wikipedia")}
@@ -43,13 +44,14 @@ def append(path, row):
         file.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
-def sources(texts, per_language: int, author: str):
+def sources(texts, per_language: int, author: str, skip: int = 0):
     """The same texts for every model and instruction, so that the comparison is paired."""
     rows = [r for r in load(texts) if r["part"] == "test" and r["author"] == author]
     for language, kinds in KINDS.items():
         for kind in kinds:
             own = [r for r in rows if r["language"] == language and r["kind"] == kind]
-            yield from own[:-(-per_language // len(kinds))]
+            first = skip // len(kinds)
+            yield from own[first:first - (-per_language // len(kinds))]
 
 
 def human_samples(texts, number: int) -> dict:
@@ -64,7 +66,7 @@ def human_samples(texts, number: int) -> dict:
 
 def instruction(source: dict, rules: str) -> str:
     if rules != "long":
-        return {"short": SHORT_PROMPTS, "styled": STYLED_PROMPTS}[rules][source["language"]].format(text=source["text"])
+        return {"short": SHORT_PROMPTS, "styled": STYLED_PROMPTS}[rules][source["language"]].format(text=source["text"], words=len(source["text"].split()))
     messages = REWRITING_PROMPTS["exact"].format_messages(text=source["text"], analysis="{}", facts="- (see the text)")
     return "\n\n".join(m.content for m in messages)
 
@@ -79,8 +81,9 @@ async def write(args):
         async with limit:
             start = time.time()
             if args.rules == "guided":
-                text = (await guided_rewriter.rewrite_part(
-                    client, source["text"], examples[source["language"], source["kind"]], attempts=1)).text
+                parts = split_text(source["text"], args.part_words // 2, args.part_words)
+                text = join_text([(await guided_rewriter.rewrite_part(
+                    client, part, examples[source["language"], source["kind"]], attempts=1)).text for part in parts])
             else:
                 text = strip_commentary(await local_model.ask(client, local_model.conversation(instruction(source, args.rules), examples[source["language"], source["kind"]]), **sampling))
             append(args.out, {"name": args.name, "rules": args.rules, "id": source["id"], "variant": variant,
@@ -89,7 +92,7 @@ async def write(args):
 
     start = time.time()
     async with httpx.AsyncClient() as client:
-        todo = [(s, v) for s in sources(args.texts, args.number, args.author) if s["language"] in args.languages for v in range(args.variants)
+        todo = [(s, v) for s in sources(args.texts, args.number, args.author, args.skip) if s["language"] in args.languages for v in range(args.variants)
                 if (args.name, args.rules, s["id"], v) not in done]
         for kind, samples in (human_samples(args.texts, args.examples) if args.examples else {}).items():
             if any(kind == (s["language"], s["kind"]) for s, _ in todo):
@@ -207,6 +210,8 @@ if __name__ == "__main__":
     parser.add_argument("--author", default="gpt-3.5", help="who wrote the texts that are rewritten")
     parser.add_argument("--number", type=int, default=12, help="texts per language")
     parser.add_argument("--examples", type=int, default=0, help="how many texts by people to show as a model for the style")
+    parser.add_argument("--skip", type=int, default=0, help="texts per language to leave out, to confirm a result on new ones")
+    parser.add_argument("--part-words", type=int, default=MAX_WORDS, help="longest part that is rewritten at once, for guided")
     parser.add_argument("--languages", nargs="+", default=list(KINDS))
     parser.add_argument("--temperature", type=float, default=0.8)
     parser.add_argument("--variants", type=int, default=1)

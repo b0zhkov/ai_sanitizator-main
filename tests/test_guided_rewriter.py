@@ -1,5 +1,6 @@
 import asyncio
 
+import httpx
 import pytest
 
 import detection
@@ -76,3 +77,29 @@ def test_letters_of_a_foreign_alphabet(new, part, foreign):
 def test_a_foreign_letter_loses_even_if_the_detectors_like_it(monkeypatch):
     model = FakeModel([("Край водата има п늠арк за 5 млн. лева с 300 дървета.", True), ("Край водата zzz има парк за 5 млн. лева с 300 дървета.", True)])
     assert "zzz" in rewrite(monkeypatch, model).text
+
+
+def test_every_language_can_have_its_own_model(monkeypatch):
+    monkeypatch.setenv("LLM_BASE_URL", "http://one/v1/")
+    monkeypatch.delenv("LLM_BASE_URL_BG", raising=False)
+    assert local_model.base_url("bg") == local_model.base_url("en") == "http://one/v1"
+    monkeypatch.setenv("LLM_BASE_URL_BG", "http://two/v1")
+    assert (local_model.base_url("bg"), local_model.base_url("en")) == ("http://two/v1", "http://one/v1")
+
+
+def test_the_language_of_the_request_chooses_the_model(monkeypatch):
+    monkeypatch.setenv("LLM_BASE_URL", "http://one/v1")
+    monkeypatch.setenv("LLM_BASE_URL_BG", "http://two/v1")
+    asked = []
+
+    def answer(request):
+        asked.append(request.url.host)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "2024 г."}, "finish_reason": "stop"}]})
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+            await local_model.go_on(client, local_model.conversation("Пренапиши този текст."), "2024", 1, 5)
+            await local_model.go_on(client, local_model.conversation("Rewrite this text."), "", 1, 5)
+
+    asyncio.run(run())
+    assert asked == ["two", "one"]

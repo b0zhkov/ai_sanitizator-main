@@ -1,27 +1,34 @@
 """
 Asks a language model that runs on the user's own computer.
 
-    llama-server -m gemma-4-E2B-it-Q4_K_M.gguf --port 8080 -np 4 -c 12288 --swa-full
+    llama-server -m gemma-4-E2B-it-Q4_K_M.gguf --port 8080 -np 4 -c 12288 --swa-full --cache-ram 0
     LLM_BASE_URL=http://127.0.0.1:8080/v1
 
 --swa-full lets the server remember what it has read. Without it every request starts from the beginning.
+--cache-ram 0 stops it from also keeping old requests, which took almost 10 GB after half an hour.
+A model that knows Bulgarian well can run next to it, at LLM_BASE_URL_BG. Without it one model does both languages.
 LLM_MODEL is only needed for programs that serve more than one model.
 """
 import os
 
 import httpx
 
+from language import detect_language
+
 TIMEOUT_SECONDS = 900  # without a graphics card a long answer takes minutes
 
 
-def base_url() -> str | None:
+def base_url(language: str = "en") -> str | None:
     """None when the user has not set up a local model."""
-    return (os.getenv("LLM_BASE_URL") or "").rstrip("/") or None
+    own = os.getenv("LLM_BASE_URL_BG") if language == "bg" else None
+    return (own or os.getenv("LLM_BASE_URL") or "").rstrip("/") or None
 
 
 async def _request(client: httpx.AsyncClient, messages: list[dict], max_tokens: int, **options) -> list[tuple[str, bool]]:
     """The answers, each with whether the model finished it."""
-    response = await client.post(f"{base_url()}/chat/completions", timeout=TIMEOUT_SECONDS, json={
+    # not the last message: it can be a beginning of a few words or numbers
+    question = [message["content"] for message in messages if message["role"] == "user"][-1]
+    response = await client.post(f"{base_url(detect_language(question))}/chat/completions", timeout=TIMEOUT_SECONDS, json={
         "model": os.getenv("LLM_MODEL", "local"), "messages": messages, "max_tokens": max_tokens,
         "temperature": 0.8, "top_p": 0.95, **options,
         # newer models think before they answer unless they are told not to

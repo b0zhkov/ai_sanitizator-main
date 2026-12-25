@@ -10,7 +10,7 @@ import selector
 from web_app.main import app
 from web_app.services import local_pipeline
 
-PARAGRAPH = "Общината откри нов парк до реката, който струва 5 млн. лева. " * 15
+PARAGRAPH = "Общината откри нов парк до реката, който струва 5 млн. лева. " * 9
 TEXT = f"{PARAGRAPH}\n\n{PARAGRAPH}"
 
 

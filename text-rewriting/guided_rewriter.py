@@ -17,13 +17,18 @@ import httpx
 import _paths  # noqa: F401  centralised path setup
 import detection
 import local_model
+from fact_guard import restore_quotes
 from language import detect_language
 from output_cleaner import strip_commentary
 from prompts import STYLED_PROMPTS
+from segmenter import MAX_WORDS, MIN_WORDS, split_text
 from selector import MAX_LENGTH, MIN_LENGTH, Candidate, choose, examine
 
 VERSIONS = 4
 STEP_TOKENS = 24
+# Shortest and longest part in words. BgGPT leaves things out: with parts of about 185 words it kept 67% of the
+# length, with parts of about 90 words and the wanted length in the prompt 77%. In English that was not needed.
+PART_WORDS = {"bg": (55, 110), "en": (MIN_WORDS, MAX_WORDS)}
 
 
 async def _one_version(client: httpx.AsyncClient, part: str, messages: list[dict], versions: int) -> str:
@@ -67,8 +72,12 @@ def _best_step(part: str, texts: list[str]) -> str:
     return choose([c._replace(facts=faithful, length=1.0) for c in candidates if len(c.facts["added"]) == fewest]).text
 
 
+def parts_of(text: str) -> list[str]:
+    return split_text(text, *PART_WORDS[detect_language(text)])
+
+
 def request(text: str) -> str:
-    return STYLED_PROMPTS[detect_language(text)].format(text=text)
+    return STYLED_PROMPTS[detect_language(text)].format(text=text, words=len(text.split()))
 
 
 async def style_example(client: httpx.AsyncClient, sample: str) -> tuple[str, str]:
@@ -87,7 +96,7 @@ async def rewrite_part(client: httpx.AsyncClient, part: str, examples: list[tupl
     """The most faithful attempt. Another one is made only if a fact was lost or invented."""
     messages, best = local_model.conversation(request(part), examples), None
     for _ in range(attempts):
-        text = await _one_version(client, part, messages, versions)
+        text = restore_quotes(part, await _one_version(client, part, messages, versions))
         candidate = await asyncio.to_thread(lambda: examine(part, text, detection.raw_scores(text)))
         if best is None or candidate.damage < best.damage:
             best = candidate

@@ -14,8 +14,8 @@ import httpx
 import _paths  # noqa: F401  centralised path setup
 import detection
 from fact_guard import compare_facts
-from guided_rewriter import rewrite_part
-from segmenter import join_text, split_text
+from guided_rewriter import parts_of, rewrite_part
+from segmenter import join_text
 from selector import copied_share
 from text_sanitization.changes_log import build_changes_log
 from web_app.routes_history import save_history_entry
@@ -35,7 +35,7 @@ async def local_rewrite_generator(raw_text: str, clean_text: str, db, user, chan
     before = await asyncio.to_thread(detection.measure, clean_text)
     yield _event("stage", {"step": "analyzed"})
 
-    parts, texts, reports = split_text(clean_text), [], []
+    parts, texts, reports = parts_of(clean_text), [], []
     try:
         async with httpx.AsyncClient() as client:
             for number, part in enumerate(parts, start=1):

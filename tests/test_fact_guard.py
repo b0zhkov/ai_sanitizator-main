@@ -1,4 +1,4 @@
-from fact_guard import compare_facts, extract_facts
+from fact_guard import compare_facts, extract_facts, restore_quotes
 
 SOURCE = (
     'In 1989, Barack Obama moved to Chicago. Sales rose 12.5% to $1,000 there. '
@@ -62,3 +62,44 @@ def test_bulgarian_rewrite_with_changed_facts():
 
 def test_polite_you_and_headlines_are_not_names():
     assert extract_facts("НОВО УЧИЛИЩЕ В КВАРТАЛА\nУважаеми читатели, благодарим Ви за вниманието. Очакваме Вашите писма.") == []
+
+
+def test_numbers_written_as_words_are_the_same_numbers():
+    assert compare_facts("Осъдиха го на 4 години затвор и 100 часа труд.", "Получи четири години затвор и сто часа труд.")["missing"] == []
+    assert compare_facts("Двама ученици спечелиха пет медала.", "Учениците са 2, а медалите 5.")["added"] == []
+    assert compare_facts("They won 7 medals.", "Seven medals were won.")["missing"] == []
+    # "one" is no proof that the 1 is still there
+    assert texts(compare_facts("Отборът вкара 1 гол.", "Един от играчите вкара.")["missing"]) == {"1"}
+
+
+def test_a_country_and_its_adjective_are_the_same_name():
+    report = compare_facts("Те живеят в България и работят в Шотландия.", "Живеят в български град, а шотландска фирма им плаща.")
+    assert report["missing"] == [] and report["added"] == []
+    assert texts(compare_facts("Те живеят в България.", "Те живеят в Белгия.")["added"]) == {"Белгия"}
+
+
+def test_an_abbreviated_first_word_is_not_a_name():
+    assert [f.text for f in extract_facts("Той отиде в Ст. Загора и говори за ЕС.")] == ["Загора", "ЕС"]
+    assert [f.text for f in extract_facts("Отиде при И. Петров. Да. Това е така.")] == ["Петров"]
+
+
+def test_changed_quotations_get_their_words_back():
+    original = 'Радев каза, че "в еврозоната влагат по-лесно инвеститорите и е по-привлекателно за тях".'
+    rewrite = 'Според Радев „еврозоната е по-привлекателна за инвеститорите“, а това е важно.'
+    restored = restore_quotes(original, rewrite)
+    assert restored == 'Според Радев „в еврозоната влагат по-лесно инвеститорите и е по-привлекателно за тях“, а това е важно.'
+    assert compare_facts(original, restored)["missing"] == compare_facts(original, restored)["added"] == []
+
+
+def test_the_ending_of_a_restored_quotation_fits_the_new_sentence():
+    original = 'He said: "We will open the bridge in May." She asked: "Who is really on the team?"'
+    rewrite = '"We are going to open the bridge in May," he said. "Who really is on this team," she asked.'
+    assert restore_quotes(original, rewrite) == '"We will open the bridge in May," he said. "Who is really on the team?" she asked.'
+
+
+def test_other_quotations_are_left_alone():
+    original = 'Тя каза: "Няма да затворим завода тази година." Той добави: "Хората ще получат заплатите си."'
+    # an exact one, an invented one, a term
+    rewrite = '"Няма да затворим завода тази година", каза тя. "Времето утре ще бъде слънчево и топло", рече той за "новия план".'
+    assert restore_quotes(original, rewrite) == rewrite
+    assert len(compare_facts(original, rewrite)["added"]) == 1
