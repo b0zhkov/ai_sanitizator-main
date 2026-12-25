@@ -11,6 +11,9 @@ There are two sets of rules about facts:
 - "free":  the original approach, tuned by hand against Originality.ai. Numbers and experts are dropped.
 - "exact": the same voice and the same bans, but every fact of the draft has to survive.
 Everything the two have in common is written once, so they differ only in the lines below.
+
+Models on the user's own computer get SHORT_PROMPTS instead, in the language of the text. The long rules are
+over 26,000 characters: without a graphics card, reading them takes longer than writing the answer.
 """
 from langchain_core.prompts import ChatPromptTemplate
 import os
@@ -119,3 +122,20 @@ def _build_prompt(rules: dict) -> ChatPromptTemplate:
 
 
 REWRITING_PROMPTS = {name: _build_prompt(rules) for name, rules in FACT_RULES.items()}
+
+
+SHORT_PROMPTS = {
+    "bg": """Пренапиши текста по-долу на български със свои думи. Запази всички факти, имена, числа и цитати и приблизително същата дължина. Промени реда на мислите във всеки абзац и строежа на изреченията. Не повтаряй поредици от четири или повече думи от текста, освен имена, числа и цитати. Не добавяй нищо, което го няма в текста. Отговори само с пренаписания текст.
+
+{text}""",
+    "en": """Rewrite the text below in English in your own words. Keep every fact, name, number and quotation and about the same length. Change the order of ideas inside each paragraph and the way sentences are built. Do not repeat sequences of four or more words from the text, except names, numbers and quotations. Add nothing that is not in the text. Answer only with the rewritten text.
+
+{text}""",
+}
+
+# the same, plus how to write
+STYLE = {
+    "bg": "Пиши като репортер в местен вестник: живо, с обикновени думи, направо по същество. Свързвай изреченията, не ги накъсвай. Без общи приказки, без оценки и без заключение накрая.",
+    "en": "Write like a person telling it to a friend: plain, exact words, straight to the point. Mix very short sentences with long ones. No general remarks, no praise, no conclusion at the end.",
+}
+STYLED_PROMPTS = {language: prompt.replace("\n\n{text}", f"\n\n{STYLE[language]}\n\n{{text}}") for language, prompt in SHORT_PROMPTS.items()}

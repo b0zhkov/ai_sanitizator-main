@@ -16,12 +16,14 @@ of the same language look more suspicious. It is not the probability that a mach
 import bisect
 import json
 import os
+import threading
 from functools import lru_cache
 from pathlib import Path
 
 from detection import ngrams
 from language import detect_language
 
+CALIBRATION = Path(__file__).with_name("calibration.json")
 SUSPICIOUS = 0.95  # 5% of the human texts are above it, as in the RAID benchmark
 MODEL = Path(os.getenv("DETECTOR_MODEL") or Path(__file__).resolve().parent.parent / "models" / "Qwen3-0.6B-Q8_0.gguf")
 
@@ -29,7 +31,7 @@ MODEL = Path(os.getenv("DETECTOR_MODEL") or Path(__file__).resolve().parent.pare
 @lru_cache(None)
 def _human_scores() -> dict:
     """Detector -> language -> number of words -> scores of human texts in even steps. Written by "evaluation/detectors.py calibrate"."""
-    return json.loads(Path(__file__).with_name("calibration.json").read_text())
+    return json.loads(CALIBRATION.read_text())
 
 
 @lru_cache(None)
@@ -44,12 +46,16 @@ def _reader():
         return None
 
 
+_one_at_a_time = threading.Lock()  # the model has a single memory for what it reads
+
+
 def raw_scores(text: str) -> dict[str, float]:
     """The detectors' own numbers. They only make sense in comparison, for example between two versions of a text."""
     scores = {"classifier": ngrams.score(text, detect_language(text))}
     if _reader() and len(text.split()) > 1:
         from detection.reader import curvature
-        scores["curvature"] = curvature(_reader().read(text))
+        with _one_at_a_time:
+            scores["curvature"] = curvature(_reader().read(text))
     return scores
 
 

@@ -219,6 +219,9 @@ button { cursor: pointer; }
 .table th { text-align: left; font-weight: 600; }
 .table th, .table td { padding: .65rem .75rem .65rem 0; border-top: 1px solid var(--line); vertical-align: top; }
 .table td { font-variant-numeric: tabular-nums; }
+.table.compare td { text-align: right; width: 5rem; }
+.table.compare tr:first-child th { color: var(--ink-2); font-size: .95rem; border-top: 0; }
+.table.compare tr:first-child th + th { text-align: right; padding-right: .75rem; }
 .table .found { display: block; margin-top: .15rem; color: var(--ink-2); font-size: .975rem; font-weight: 400; overflow-wrap: anywhere; }
 .table .verdict { text-align: right; padding-right: 0; white-space: nowrap; font-weight: 700; }
 .good { color: var(--ok); } .warn { color: var(--watch); } .bad { color: var(--trace); }

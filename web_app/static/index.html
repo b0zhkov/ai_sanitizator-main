@@ -72,7 +72,7 @@
                     </div>
 
                     <label class="sr-only" for="rawText">Text to process</label>
-                    <textarea id="rawText" placeholder="Paste or type a text in English…"></textarea>
+                    <textarea id="rawText" placeholder="Paste or type a text in English or Bulgarian…"></textarea>
 
                     <div class="editor-foot">
                         <div class="counts" id="wordCountDisplay">
@@ -100,6 +100,15 @@
                         </div>
                         <small>Documents can be .txt, .docx, .pdf or .html. You can also paste an image.</small>
                     </section>
+
+                    <fieldset class="hidden" id="engineControl">
+                        <legend>Where to rewrite</legend>
+                        <div class="strength two-way">
+                            <label><input class="sr-only" type="radio" name="engine" value="local" />This computer</label>
+                            <label><input class="sr-only" type="radio" name="engine" value="cloud" checked />Cloud</label>
+                        </div>
+                        <p class="strength-hint">This computer works in English and Bulgarian, keeps the facts and sends the text nowhere. A page takes about two minutes without a graphics card. Cloud is faster and works best in English.</p>
+                    </fieldset>
 
                     <fieldset id="strengthControl">
                         <legend>Rewrite strength</legend>
@@ -174,6 +183,7 @@
 
             <div class="report">
                 <div class="report-col">
+                    <section class="hidden finding sheet" id="detectorsPanel" aria-live="polite"></section>
                     <section class="hidden finding sheet" id="aiScore" aria-live="polite"></section>
                     <section class="finding sheet">
                         <h2>Changes made</h2>

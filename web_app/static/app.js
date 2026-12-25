@@ -1,5 +1,6 @@
 let _originalText = '';
 let _rewrittenText = '';
+let _parts = [];
 
 /* ---------- small UI helpers ---------- */
 
@@ -45,6 +46,23 @@ function setStage(current) {
 function getChoice(name) {
     return document.querySelector(`input[name="${name}"]:checked`).value;
 }
+
+// The other options belong to the cloud model: the local one always keeps the facts and is never "humanized".
+function applyEngine() {
+    const local = getChoice('engine') === 'local';
+    show('strengthControl', !local);
+    show('factsControl', !local);
+    document.querySelector('#stages [data-stage="humanize"]').classList.toggle('hidden', local);
+}
+
+document.getElementById('engineControl').addEventListener('change', applyEngine);
+
+fetch('/api/engines').then(response => response.json()).then(engines => {
+    if (!engines.local) return;
+    show('engineControl', true);
+    document.querySelector(`input[name="engine"][value="local"]`).checked = true;
+    applyEngine();
+}).catch(() => { /* without an answer the page works as before */ });
 
 const fileInput = document.getElementById('fileInput');
 
@@ -100,6 +118,7 @@ async function processText(action) {
     formData.append('text', text);
     formData.append('strength', getChoice('strength'));
     formData.append('facts', getChoice('facts'));
+    formData.append('engine', getChoice('engine'));
 
     try {
         const response = await fetch('/api/process', {
@@ -180,6 +199,7 @@ function prepareRewriteView() {
     show('input-panel', false);
     show('stages', true);
     show('aiScore', false);
+    show('detectorsPanel', false);
     show('metricsPanel', false);
     show('factsPanel', false);
     show('paraAnalysisPanel', false);
@@ -216,6 +236,9 @@ function handleStreamEvent(msg) {
         const finalResult = document.getElementById('finalResult');
         finalResult.value += msg.data;
         finalResult.scrollTop = finalResult.scrollHeight;
+    } else if (msg.type === 'part') {
+        _parts = msg.data.number === 1 ? [msg.data] : [..._parts, msg.data];
+        renderDetectors(null, _parts);
     } else if (msg.type === 'done') {
         const data = msg.data;
         setStage(null);
@@ -236,12 +259,16 @@ function showResults(data, action) {
         document.getElementById('cleanResult').value = data.clean_text;
         document.getElementById('finalResult').value = data.rewritten_text;
 
-        // the score itself arrives with the ai_score event
-        document.getElementById('aiScore').replaceChildren(
-            el('h2', '', 'AI score of the original'),
-            el('p', 'note', 'Still being estimated…')
-        );
-        show('aiScore', true);
+        if (data.detectors) {
+            renderDetectors(data.detectors, data.parts);
+        } else {
+            // the score itself arrives with the ai_score event
+            document.getElementById('aiScore').replaceChildren(
+                el('h2', '', 'AI score of the original'),
+                el('p', 'note', 'Still being estimated…')
+            );
+            show('aiScore', true);
+        }
 
         renderFacts(data.facts);
         if (data.rewritten_metrics) {
@@ -256,6 +283,7 @@ function showResults(data, action) {
         document.getElementById('finalResult').value = data.clean_text;
         show('stages', false);
         show('aiScore', false);
+        show('detectorsPanel', false);
         show('metricsPanel', false);
         show('factsPanel', false);
         show('paraAnalysisPanel', false);
@@ -289,6 +317,8 @@ const STEP_NAMES = {
     'Replaced Fraction Slashes': 'Replaced fraction slashes',
     'Collapsed Excessive Whitespace': 'Collapsed extra whitespace',
     'Applied AI Rewriting (Clean + Rewrite)': 'Rewrote the text',
+    'Rewritten on this computer': 'Rewrote the text on this computer',
+    'Restored Cyrillic Letters': 'Restored Cyrillic letters read as Western European',
 };
 
 function describeChange(description) {
@@ -347,6 +377,42 @@ function renderScore(score, critique) {
         issues.forEach(issue => list.appendChild(el('li', '', typeof issue === 'string' ? issue : JSON.stringify(issue))));
         panel.appendChild(list);
     }
+}
+
+const DETECTOR_NAMES = { classifier: 'Style of machine texts', curvature: 'Predictable words', both: 'Both together' };
+
+// `result` is null while the parts are still coming in
+function renderDetectors(result, parts) {
+    const panel = document.getElementById('detectorsPanel');
+    show('detectorsPanel', true);
+    const percent = share => `${Math.round(share * 100)}%`;
+    const row = (label, before, after) => {
+        const tr = el('tr');
+        tr.append(el('th', '', label), el('td', '', percent(before)), el('td', '', percent(after)));
+        return tr;
+    };
+    const table = (first, rows) => {
+        const node = el('table', 'table compare');
+        const head = el('tr');
+        head.append(el('th', '', first), el('th', '', 'Before'), el('th', '', 'After'));
+        node.append(head, ...rows);
+        return node;
+    };
+
+    panel.replaceChildren(el('h2', '', 'Detectors on this computer'));
+    if (result) {
+        panel.append(
+            el('p', 'note', `The share of texts by people that look less like a machine’s. Above ${percent(result.limit)} a detector would call the text machine-written.`),
+            table('Detector', Object.keys(result.before).map(name => row(DETECTOR_NAMES[name] || name, result.before[name], result.after[name])))
+        );
+    } else {
+        const last = parts[parts.length - 1];
+        panel.append(el('p', 'note', `${last.number} of ${last.of} parts are ready.`));
+    }
+    if (parts.length > 1) {
+        panel.append(el('h3', '', 'Part by part'), table('Part', parts.map(p => row(`${p.number}, ${p.words} words`, p.before.both, p.after.both))));
+    }
+    if (result) panel.append(el('p', 'note', 'Other detectors, such as the paid ones, can decide differently.'));
 }
 
 function renderFacts(report) {

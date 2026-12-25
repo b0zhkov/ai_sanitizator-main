@@ -66,6 +66,24 @@ With a few seconds of waiting the text is ready to be downloaded or copied.
    GOOGLE_APPLICATION_CREDENTIALS_JSON_B64=base64_of_the_service_account_json
    ```
 
+### Rewriting on Your Own Computer (optional)
+
+Works in English and Bulgarian, without an internet connection or a graphics card. It needs about 5 GB of free memory.
+
+1. Get [llama.cpp](https://github.com/ggml-org/llama.cpp) and two models in the GGUF format: Gemma 4 E2B (Q4_K_M) writes, Qwen3 0.6B (Q8_0) is used by one of the detectors.
+2. `pip install llama-cpp-python`
+3. Start the model that writes:
+   ```bash
+   llama-server -m gemma-4-E2B-it-Q4_K_M.gguf --port 8080 -np 4 -c 12288 --swa-full
+   ```
+4. Add to `.env`:
+   ```env
+   LLM_BASE_URL=http://127.0.0.1:8080/v1
+   DETECTOR_MODEL=/path/to/Qwen3-0.6B-Q8_0.gguf
+   ```
+
+The page then offers "This computer" next to "Cloud". Without the Qwen3 file only the first detector works.
+
 ### Running the Application
 
 1. **Start the Development Server**

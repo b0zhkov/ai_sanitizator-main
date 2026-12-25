@@ -3,6 +3,10 @@ Shows how much of a text watermark survives cleaning and rewriting.
 
     python evaluation/watermark.py --model Llama-3.2-3B-Instruct-Q4_K_M.gguf --out watermark.json
     python evaluation/watermark.py --model Llama-3.2-3B-Instruct-Q4_K_M.gguf --texts evaluation/watermark_pilot.json
+    LLM_BASE_URL=... python evaluation/watermark.py --model gemma-3-4b-it-Q4_K_M.gguf --language bg --app --out watermark_bg.json
+
+With --app the texts are rewritten by the program itself (text-rewriting/guided_rewriter.py) and the server from
+text-rewriting/local_model.py. --app together with --texts adds these rewrites to a file that exists.
 
 The first command writes new texts, about 25 seconds each on 4 cores. The second one only measures texts that
 exist; watermark_pilot.json holds the ones behind the table in docs/kak-rabotyat-detektorite.md.
@@ -16,6 +20,7 @@ SynthID-Text: Dathathri et al., 2024, https://doi.org/10.1038/s41586-024-08025-4
 """
 import argparse
 import json
+import time
 from functools import lru_cache
 
 import numpy as np
@@ -112,6 +117,10 @@ def z_score(tokens, scheme):
 TOPICS = ["why cities plant trees along streets", "how the printing press changed Europe", "the benefits and risks of remote work",
           "why coral reefs are dying", "how vaccines train the immune system", "the role of public libraries today",
           "why some languages disappear", "how renewable energy changes power grids"]
+TOPICS_BG = ["защо градовете засаждат дървета по улиците", "как печатната преса променя Европа", "ползите и рисковете от работата от вкъщи",
+             "защо загиват кораловите рифове", "как ваксините обучават имунната система", "ролята на обществените библиотеки днес",
+             "защо някои езици изчезват", "как възобновяемата енергия променя електрическите мрежи"]
+WRITE_BG = "Напиши есе от около 200 думи на тема: {}. Само обикновени абзаци, без заглавие."
 WRITE = "Write an essay of about 200 words about {}. Plain paragraphs, no title."
 PLAIN = ("Rewrite the text below in your own words. Keep every fact and about the same length. "
          "Answer only with the rewritten text.\n\n{}")
@@ -124,32 +133,80 @@ FROM_NOTES = ("Write a text of about {} words in plain paragraphs from these not
               "them and add nothing new. Answer only with the text.\n\n{}")
 
 
+def with_the_app(args, ask, report, start):
+    """Marked texts, rewritten once and rewritten step by step. Finished texts are kept if it is interrupted."""
+    import asyncio
+    import os
+
+    import httpx
+
+    import guided_rewriter
+    import local_model
+    from output_cleaner import strip_commentary
+
+    async def rewrite(text, versions):
+        async with httpx.AsyncClient() as client:
+            if versions > 1:
+                return (await guided_rewriter.rewrite_part(client, text, versions=versions, attempts=1)).text
+            return strip_commentary(await local_model.ask(client, local_model.conversation(guided_rewriter.request(text))))
+
+    path = args.texts or args.out
+    results = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as file:
+            results = json.load(file)
+
+    def fill(versions, name, number, make):
+        texts = versions.setdefault(name, [])
+        while len(texts) < number and time.time() - start < args.minutes * 60:
+            texts.append(make(len(texts)))
+            with open(args.out, "w", encoding="utf-8") as out:
+                json.dump(results, out, ensure_ascii=False, indent=1)
+
+    write, topics = (WRITE_BG, TOPICS_BG) if args.language == "bg" else (WRITE, TOPICS)
+    for name, make in SCHEMES.items():
+        scheme, versions = make(), results.setdefault(name, {})
+        if not args.texts:
+            fill(versions, "watermark", args.topics, lambda i: ask(write.format(topics[i]), scheme))
+    for name, make in SCHEMES.items():
+        versions = results[name]
+        fill(versions, "app, one rewrite", len(versions["watermark"]), lambda i: asyncio.run(rewrite(versions["watermark"][i], 1)))
+        fill(versions, "app, step by step", len(versions["watermark"]), lambda i: asyncio.run(rewrite(versions["watermark"][i], 4)))
+        report(name, make(), {k: v for k, v in versions.items() if v and (k == "watermark" or k.startswith("app"))})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model", required=True)
     parser.add_argument("--topics", type=int, default=len(TOPICS))
     parser.add_argument("--out", default="watermark.json")
     parser.add_argument("--texts", help="measure the texts in this file instead of writing new ones")
+    parser.add_argument("--language", choices=["en", "bg"], default="en")
+    parser.add_argument("--app", action="store_true", help="rewrite with the program instead of the instructions in this file")
+    parser.add_argument("--minutes", type=float, default=600, help="stop after this time; the same command goes on later")
     args = parser.parse_args()
 
     import ablation  # noqa: F401  registers the module folders on sys.path
     import llama_cpp
+    from llama_cpp import llama_chat_format
     from output_cleaner import strip_commentary
     from post_humanizer import humanize
 
     llm = llama_cpp.Llama(args.model, n_ctx=4096, vocab_only=bool(args.texts), verbose=False)
+    vocabulary, start = llama_cpp.llama_model_get_vocab(llm.model), time.time()
     tokens = lambda text: llm.tokenize(text.encode(), add_bos=False)  # noqa: E731
     rng = np.random.default_rng(0)
 
     def ask(prompt, scheme=None):
-        text = f"<|start_header_id|>user<|end_header_id|>\n\n{prompt}<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+        chat = llama_chat_format.Jinja2ChatFormatter(llm.metadata["tokenizer.chat_template"], bos_token="", eos_token="")
+        text = chat(messages=[{"role": "user", "content": prompt}]).prompt
         history, seen = [], set()
         llm.reset()
         llm.eval(llm.tokenize(text.encode(), special=True))
         while len(history) < 420:
             logits = np.ctypeslib.as_array(llama_cpp.llama_get_logits_ith(llm.ctx, -1), (llm.n_vocab(),)).copy()
             token = choose(logits, history, scheme, seen, rng)
-            if token == llm.token_eos() or llm.detokenize([token], special=True).startswith(b"<|"):
+            if llama_cpp.llama_vocab_is_eog(vocabulary, token):
                 break
             history.append(token)
             llm.eval([token])
@@ -160,6 +217,10 @@ def main():
             single = np.mean([z_score(tokens(t), scheme) for t in texts])
             joined = z_score(tokens("\n\n".join(texts)), scheme)
             print(f"{name:13} {version:40} z of one text {single:5.1f}   z of all texts together {joined:5.1f}", flush=True)
+
+    if args.app:
+        with_the_app(args, ask, report, start)
+        return
 
     if args.texts:
         with open(args.texts, encoding="utf-8") as texts:

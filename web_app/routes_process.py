@@ -11,12 +11,14 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
+import local_model
 from text_sanitization import document_loading
 from text_sanitization.changes_log import build_changes_log
 from web_app.auth import get_optional_user
 from web_app.database import get_db
 from web_app.routes_history import save_history_entry
 from web_app.services.rate_limiter import anonymous_rewrite_limiter, check_rate_limit, update_usage
+from web_app.services.local_pipeline import local_rewrite_generator
 from web_app.services.rewrite_pipeline import rewrite_stream_generator
 
 router = APIRouter()
@@ -28,6 +30,7 @@ async def process_text(
     text: str = Form(..., min_length=1),
     strength: str = Form("medium"),
     facts: Literal["free", "exact"] = Form("free"),
+    engine: Literal["cloud", "local"] = Form("cloud"),
     db: Session = Depends(get_db),
 ):
     try:
@@ -59,6 +62,15 @@ async def process_text(
         elif action == "rewrite":
             t0 = time.time()
 
+            if engine == "local":
+                if not local_model.base_url():
+                    raise HTTPException(status_code=400, detail="No language model is set up on this computer.")
+                # it costs nothing but the user's own time, so there is no limit
+                return StreamingResponse(
+                    local_rewrite_generator(text, clean_text_val, db, user, changes_list),
+                    media_type="application/x-ndjson"
+                )
+
             # logged-in users get a char-based rate limit, anonymous users get IP-based
             if user:
                 is_allowed, error_msg = check_rate_limit(user, db, len(clean_text_val))
@@ -85,9 +97,16 @@ async def process_text(
         else:
             raise HTTPException(status_code=400, detail="Invalid action")
 
+    except HTTPException:
+        raise
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
+
+@router.get("/api/engines")
+async def engines():
+    """What the page can offer: rewriting on this computer needs a model, see text-rewriting/local_model.py."""
+    return {"local": bool(local_model.base_url()), "cloud": bool(os.getenv("CF_ACCOUNT_ID"))}
 
 @router.post("/api/upload")
 async def upload_file(file: UploadFile = File(...)):

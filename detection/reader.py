@@ -33,15 +33,20 @@ class Reader:
         self.max_tokens = max_tokens
         self._start = llama_cpp.llama_vocab_get_add_bos(llama_cpp.llama_model_get_vocab(self._llm.model))
         self._batch = llama_cpp.llama_batch_init(_BATCH, 0, 1)
+        self._last = [], None  # the tokens that were read last, and their reading
 
     def tokenize(self, text: str) -> list[int]:
         return self._llm.tokenize(text.encode("utf-8"), add_bos=self._start)
 
-    def logits(self, tokens: list[int]):
-        """Yields (position of the first row, table with one row of scores per token)."""
+    def logits(self, tokens: list[int], first: int = 0):
+        """
+        Yields (position of the first row, table with one row of scores per token).
+        With `first` the model remembers the tokens before it from the last call, so they have to be the same.
+        """
         lib, batch, context = self._lib, self._batch, self._llm.ctx
-        lib.llama_memory_clear(lib.llama_get_memory(context), True)
-        for start in range(0, len(tokens), _BATCH):
+        self._last = [], None
+        lib.llama_memory_seq_rm(lib.llama_get_memory(context), 0, first, -1)
+        for start in range(first, len(tokens), _BATCH):
             chunk = tokens[start:start + _BATCH]
             batch.n_tokens = len(chunk)
             for i, token in enumerate(chunk):
@@ -54,8 +59,12 @@ class Reader:
 
     def read(self, text: str) -> Reading:
         tokens = self.tokenize(text)[:self.max_tokens]
-        parts = []
-        for start, table in self.logits(tokens):
+        # while a text is being written, it is read again and again; only the new end costs time
+        old, reading = self._last
+        same = next((i for i, (a, b) in enumerate(zip(old, tokens)) if a != b), min(len(old), len(tokens)))
+        first = max(0, same - 1)
+        parts = [tuple(column[:first] for column in reading)] if first else []
+        for start, table in self.logits(tokens, first):
             following = np.array(tokens[start + 1:start + 1 + len(table)])
             if not len(following):
                 break
@@ -67,7 +76,9 @@ class Reader:
             parts.append((actual, expected, variance, (log_p > actual[:, None]).sum(1)))
         if not parts:
             raise ValueError("The text is too short to be measured.")
-        return Reading(*(np.concatenate(column) for column in zip(*parts)))
+        reading = Reading(*(np.concatenate(column) for column in zip(*parts)))
+        self._last = tokens, reading
+        return reading
 
 
 def probabilities(scores: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
