@@ -43,6 +43,7 @@ def _pattern_steps(patterns):
 # - everything invisible goes before the filters that search for words, emails and links
 STEPS = [
     ("Fixed Text Encoding", strip_inv_chars.validate_and_fix_encoding),
+    ("Restored Cyrillic Letters", strip_inv_chars.restore_cyrillic),
     ("Removed Hidden Characters", strip_inv_chars.strip_hidden_chars),
     ("Stripped HTML Tags", html_cleaner.clean_html),
     ("Stripped Markdown Syntax", markdown_stripper.strip_markdown),

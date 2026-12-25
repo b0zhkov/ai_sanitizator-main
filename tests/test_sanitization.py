@@ -117,3 +117,22 @@ def test_log_names_each_step_and_counts_characters():
 
 def test_nothing_to_clean_gives_an_empty_log():
     assert build_changes_log("Plain text.") == ("Plain text.", [])
+
+
+BULGARIAN = 'Веднага след като Ангел и Румен Радев се върнаха, "Труд" писа: №1 е 2,5 млн. Александър Пушкин чете.'
+
+
+@pytest.mark.parametrize("wrong", [
+    BULGARIAN.encode("cp1251").decode("latin-1"),
+    BULGARIAN.encode("cp1251").decode("cp1252"),
+    "".join(bytes([b]).decode("cp1252", errors="ignore") or chr(b) for b in BULGARIAN.encode("utf-8")),
+], ids=["windows-1251 as latin-1", "windows-1251 as windows-1252", "utf-8 as windows-1252"])
+def test_bulgarian_read_with_the_wrong_encoding_is_repaired(wrong):
+    assert wrong != BULGARIAN
+    assert build_changes_log(wrong)[0] == BULGARIAN
+
+
+@pytest.mark.parametrize("text", ["Où est-il né, à Orléans ? Été déjà passé.", "Þá mælti Óðinn: á þú ást?", BULGARIAN])
+def test_real_accented_letters_stay(text):
+    import strip_inv_chars
+    assert strip_inv_chars.restore_cyrillic(text) == text == strip_inv_chars.validate_and_fix_encoding(text)

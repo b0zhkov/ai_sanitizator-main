@@ -64,6 +64,20 @@ def normalize_letters(text: str) -> str:
     return _STYLED_LETTERS.sub(lambda m: unicodedata.normalize('NFKC', m.group()), text)
 
 
+def restore_cyrillic(text: str) -> str:
+    """
+    Turns "Âåäíàãà" back into "Веднага".
+
+    Old Bulgarian pages and files use the Windows-1251 encoding. Read as Western European, every Cyrillic
+    letter becomes an accented Latin one. No language is written mostly in accented letters, so a text
+    with more than half of them is one of these.
+    """
+    accented = len(re.findall(r'[\u00C0-\u00FF]', text))
+    if accented <= sum(c.isalpha() for c in text) / 2:
+        return text
+    return re.sub(r'[\u00A0-\u00FF]+', lambda m: m.group().encode('latin-1').decode('cp1251'), text)
+
+
 def validate_and_fix_encoding(text: str) -> str:
     if not text:
         return ""
@@ -71,7 +85,8 @@ def validate_and_fix_encoding(text: str) -> str:
     # try common Windows codepages — if re-encoding produces shorter text, the original had junk bytes
     for encoding in ('cp1252', 'cp1251'):
         try:
-            fixed = text.encode(encoding).decode('utf-8')
+            # cp1252 leaves five bytes without a letter; programs pass them through, and Cyrillic needs them
+            fixed = b''.join(c.encode('latin-1' if c in '\x81\x8d\x8f\x90\x9d' else encoding) for c in text).decode('utf-8')
             if len(fixed) < len(text):
                 return fixed
         except (UnicodeEncodeError, UnicodeDecodeError):
